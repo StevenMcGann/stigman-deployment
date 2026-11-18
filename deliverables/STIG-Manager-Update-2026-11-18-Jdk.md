@@ -5,12 +5,13 @@ Tested on a test server on 2026-11-18, including the rollback.
 ## Summary
 
 Apply this update at the next maintenance window. Microsoft published OpenJDK
-17.0.21.1 on 2026-11-18. It fixes the nine vulnerabilities in the out-of-band
+17.0.21.1 on 2026-11-18. It fixes the vulnerabilities in the out-of-band
 OpenJDK security advisory of 2026-11-17, which affects 17.0.21.0.3 and earlier —
-so the 17.0.21.0.2 build this deployment runs is affected. Two of the nine are
-in `javax.net.ssl` (CVE-2026-114940, CVSS 7.4, and CVE-2026-114947, CVSS 3.7),
-the TLS code Keycloak runs on, and one is in GSS-API/Kerberos
-(CVE-2026-114939, CVSS 7.4). Keycloak is the only component that runs on Java.
+so the 17.0.21.0.2 build this deployment runs is affected. Eight of the
+advisory's CVEs apply to Java 17. One of them is in `javax.net.ssl`
+(CVE-2026-114940, CVSS 7.4), the TLS code Keycloak runs on, one is in
+GSS-API/Kerberos (CVE-2026-114939, CVSS 7.4), and the highest-scored is in the
+HotSpot compiler (CVE-2026-114938, CVSS 8.1). Keycloak is the only component that runs on Java.
 Keycloak, STIG Manager and the Watcher are restarted once; allow about 10
 minutes, during which users cannot sign in. MySQL and Caddy are not touched. If
 Keycloak connects to Active Directory over LDAPS, complete the certificate
@@ -22,18 +23,18 @@ check in "Before you start" first.
   `C:\Program Files\Microsoft\jdk-17.0.21.1`, installed from the ZIP file. The
   old JDK folder, `C:\Program Files\Microsoft\jdk-17.0.21.0.2`, stays in place
   for the rollback.
-- **Security fixes in the new JDK.** The 2026-11-17 OpenJDK advisory lists nine
-  CVEs for Java 17: `javax.net.ssl` CVE-2026-114940 (7.4) and CVE-2026-114947
-  (3.7) — Keycloak's TLS, inbound on its listener and outbound, including the
-  LDAPS connection to Active Directory where that is configured;
-  `org.ietf.jgss` CVE-2026-114939 (7.4); three HotSpot compiler/runtime issues
-  (CVE-2026-114938 8.1, CVE-2026-114941 7.0, CVE-2026-114946 4.8, plus
-  CVE-2026-114943 6.5 in the runtime); two core-libraries issues
-  (CVE-2026-114942 7.0, CVE-2026-114945 5.3); and one in
-  `java.lang.management` (CVE-2026-114944 5.9). The advisory's OpenJFX issue
-  (CVE-2026-86144) affects Java 21, 25 and 27 only, not 17, and no JavaFX is
-  used here. Fixes for SAML, identity brokering and Keycloak clustering change
-  nothing in this deployment.
+- **Security fixes in the new JDK.** The 2026-11-17 OpenJDK advisory's risk
+  matrix marks eight CVEs as affecting Java 17: `javax.net.ssl`
+  CVE-2026-114940 (7.4) — Keycloak's TLS, inbound on its listener and outbound,
+  including the LDAPS connection to Active Directory where that is configured;
+  `org.ietf.jgss` CVE-2026-114939 (7.4); two HotSpot compiler issues
+  (CVE-2026-114938 8.1, CVE-2026-114946 4.8) and one HotSpot runtime issue
+  (CVE-2026-114943 6.5); two core-libraries issues (CVE-2026-114942 7.0,
+  CVE-2026-114945 5.3); and one in `java.lang.management` (CVE-2026-114944
+  5.9). Two further CVEs in the advisory, CVE-2026-114941 (HotSpot compiler)
+  and CVE-2026-114947 (`javax.net.ssl`), do not affect Java 17. The advisory's
+  OpenJFX issue (CVE-2026-86144) affects Java 21, 25 and 27 only, and no JavaFX
+  is used here.
 - **Trust store.** The 17.0.21.1 build still trusts one compromised eMudhra
   (emSign) root, `emSign Root CA - G1`: the 2026-11-17 advisory does not include
   CVE-2026-114820 and names no fix for JDK-8395690, so the interim action from
@@ -49,10 +50,6 @@ check in "Before you start" first.
 - **Folder name.** The 17.0.21.1 archive extracts as `jdk-17.0.21.1+2` — the
   build number is +2, not +1 — so the rename finds the extracted folder by
   pattern instead of hard-coding the number.
-- **Version format.** The JDK version has five parts (17.0.21.1).
-  PowerShell's `[version]` type accepts at most four parts, so
-  `[version]'17.0.21.1'` fails. Check any scripts of your own that compare Java
-  versions this way.
 
 ## Test results
 

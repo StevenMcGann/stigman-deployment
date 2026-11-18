@@ -8,8 +8,9 @@ Apply this update at the next maintenance window. STIG Manager 1.6.19 fixes the
 sign-out weakness that affects 1.6.18 and earlier — signing out of the web client
 did not end the session at the identity provider until the person clicked
 "Logout" on a Keycloak page, so other tabs stayed signed in and a new tab opened
-the application without a password — and it makes export-to-collection failures
-show up as error events in the response instead of being reported as a success.
+the application without a password — and it reports an export-to-collection
+failure as a top-level error event in the response, which the release notes say
+was previously reported as a success.
 It also adds a preview of the new web client at `/client-v2/` beside the legacy
 client at `/`, and its dependency updates clear all four published npm advisories
 that 1.6.18 carried. There is no database migration, so the undo is a single
@@ -30,7 +31,10 @@ user to close their open STIG Manager browser tabs.
   200 as soon as an export starts, so a failure has to be found in the response
   stream. From 1.6.19 the stream ends with a top-level event
   (`status:"error"`, with the stage and the database error) when the export
-  fails. On 1.6.18 the same failure was reported as a success.
+  fails. On 1.6.18 the same failure produced no top-level error event: the
+  error appeared only inside a `progressJson` field of the last event, where a
+  program that reads the `status` of each event does not see it. The release
+  notes describe the old behaviour as reporting the failure as a success.
 - **A preview of the new web client is served at `/client-v2/`.** It uses the
   same API and the same data; the legacy client at `/` remains the default. The
   reverse proxy's catch-all route already forwards `/client-v2/`, and the
@@ -64,8 +68,6 @@ user to close their open STIG Manager browser tabs.
 - **No database migration.** The migration set at tag 1.6.19 is identical to
   tag 1.6.18 — the last migration is still `0050` — so no migration runs and the
   rollback needs no database restore.
-- **Not applicable to this deployment:** fixes for SAML, identity brokering,
-  Keycloak clustering, Docker images and .NET change nothing here.
 
 ## Test results
 
@@ -77,7 +79,7 @@ user to close their open STIG Manager browser tabs.
 | Service-account sign-in breaks | A token was issued through the proxy and an authenticated API call returned 200. |
 | A person's browser sign-in breaks | Sign-in worked over HTTP/2 on both clients: the legacy client at `/` (118 resources, no failed requests, no console errors) and the preview at `/client-v2/` (72 resources, none failed, no console errors). No Keycloak or proxy change was needed. |
 | The sign-out weakness is still there | It is gone. On both clients the sign-out request carried `id_token_hint`; after it, the second tab, the shared sign-in worker and a third new tab all held no token and showed the sign-in page. The check passed on both clients. On 1.6.18, measured the same day for comparison, the same check failed: the sign-out stopped at the "Logging out" page, the other tab stayed signed in, and a new tab opened the application without a password. |
-| Export-to failures are still reported as success | A failure forced with a temporary database trigger produced a top-level `status="error"` event (`stage: assets`) in the response stream on 1.6.19; on 1.6.18 the same failure was reported as a success. The trigger was dropped afterwards and the destination collection's state was restored. |
+| Export-to failures are still reported as success | A failure forced with a temporary database trigger produced a top-level `status="error"` event (`stage: assets`) in the response stream on 1.6.19; on 1.6.18 the same failure produced no top-level error event, only an error nested inside a `progressJson` field. The trigger was dropped afterwards and the destination collection's state was restored. |
 | Exports break | CKL export of collection 1 answered HTTP 200 with 157,268 bytes; CKLB answered HTTP 200 with 274,488 bytes. |
 | The Watcher breaks | It reconnected on its own, logged `preflight api requests succeeded` with `remoteApiVersion: 1.6.19`, and resumed its scans with no errors. |
 | The published archive is not the build tested | The Windows archive on the release page is 93,720,395 bytes with SHA-256 `1EA84B078BF9995B541AF45FE96FDBDFA632D5421F2786461C0D0F9AF9749A0C`, identical to the digest shown beside the file on GitHub, and its detached signature verified as a good signature from the project key (`74BD 12ED 5CD4 8F36 D9BB 0DD5 54E5 9CD3 1F04 79FC`). The installed binary's SHA-256, `1A31BFEE3500505DBF2ABA44520089343391ED3FD001DF6D7A4EF2DBB5C569E6`, is the executable inside that archive. |
@@ -134,8 +136,8 @@ ends with `-- Dump completed on`.
 ```powershell
 $ver = '1.6.19'
 $url = "https://github.com/NUWCDIVNPT/stig-manager/releases/download/$ver/stig-manager-win-$ver.zip"
-curl.exe -s -o NUL -w "%{http_code}" $url
-curl.exe -sL -o "C:\Installers\stig-manager-win-$ver.zip" $url
+curl.exe -sIL -o NUL -w "%{http_code}`n" $url
+Invoke-WebRequest -Uri $url -OutFile "C:\Installers\stig-manager-win-$ver.zip"
 (Get-FileHash "C:\Installers\stig-manager-win-$ver.zip" -Algorithm SHA256).Hash
 ```
 
