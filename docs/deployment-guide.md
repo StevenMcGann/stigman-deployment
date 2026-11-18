@@ -4,7 +4,7 @@
 
 *Step-by-Step Deployment and Hardening Instructions*  
 
-*Version 1.6.18  —  November 2026*  
+*Version 1.6.19  —  November 2026*  
 
 ## Table of Contents
 
@@ -108,18 +108,20 @@ Download all of the following before starting the installation:
 | Component | Version | Download | Purpose |
 |----|----|----|----|
 | MySQL Community Server | 8.4.13 (MSI) | dev.mysql.com/downloads/mysql | Database backend (STIG Manager 1.6.17 and later needs 8.4.0 or later) |
-| Microsoft OpenJDK | 17.0.21.0.2 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
+| Microsoft OpenJDK | 17.0.21.1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
 | Keycloak | 26.8.2 (ZIP) | keycloak.org/downloads | Identity/auth provider (OIDC) |
-| STIG Manager | 1.6.18 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
+| STIG Manager | 1.6.19 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
 | STIG Manager Watcher | 1.6.9 (ZIP) | github.com/NUWCDIVNPT/stigman-watcher | Automated file import (optional, Section 10) |
 | Caddy Server | 2.11.9 (ZIP) | github.com/caddyserver/caddy/releases | Reverse proxy with auto-TLS |
 | WinSW | 2.12.0 (EXE) | github.com/winsw/winsw/releases | Windows service wrapper |
 
 > **Note:** The versions listed are the baseline this guide was written and validated against. Newer patch releases generally work, but follow Section 16 (Applying Updates) when moving to a newer version.
 
-> **Note:** STIG Manager 1.6.18 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.18.zip, 72,819,503 bytes. The copy downloaded on 2026-11-10 had SHA-256 E86E84DDC691AA7221862CD0C576B443179398CFE5BFAEC8E6161238D4503A91, which is the digest GitHub shows beside the file, and its detached signature verified as a good signature from the project's key. The page listed no files at all from 2026-11-03 to 2026-11-09 and published them on 2026-11-10, so an earlier copy of this guide may say that the archive cannot be downloaded yet. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-11-03-STIGManager.md describes what 1.6.18 changes, including the two database migrations that the application runs by itself the first time it starts.
+> **Note:** STIG Manager 1.6.19 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.19.zip, 93,720,395 bytes. The copy downloaded on 2026-11-18 had SHA-256 1EA84B078BF9995B541AF45FE96FDBDFA632D5421F2786461C0D0F9AF9749A0C, which is the digest GitHub shows beside the file, and its detached signature verified as a good signature from the project's key. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-11-18-STIGManager.md describes what 1.6.19 changes, including the new web client at /client-v2/ and the two faults it fixes.
 
-> **Note:** Known issue in STIG Manager 1.6.18 and 1.6.17: the web client's sign-out does not end the session by itself. It opens a Keycloak page headed “Logging out” that asks “Do you want to log out?”, and the session at the identity provider ends only when the person clicks Logout on that page. A person who closes that page or moves away from it is still signed in: a new tab on the same address opens the application without asking for the password, and the other tabs of the application remain signed in. Tell users to click Logout on that page every time they sign out, particularly on shared workstations. This was measured on the test server on 2026-11-08 on 1.6.18; 1.6.17 uses the same sign-out code. A change made upstream after 1.6.18 ends the session without the confirmation page and is expected in the next STIG Manager release; Step 16.7 gives the check to run when it arrives.
+> **Note:** STIG Manager 1.6.19 serves a preview of the new web client at /client-v2/ beside the legacy client at /. Both use the same API and the same data, and the legacy client remains the default. The preview is offered for user feedback; users may be invited to try it, but nothing in the deployment depends on it. The standard realm import in this guide registers the wildcard callback https://\<server-address>/\*, which already covers the new client, so no Keycloak change is needed for it. A deployment whose Valid redirect URIs list exact paths must add \<server-address>/client-v2/ and \<server-address>/client-v2/reauth.html before anyone can sign in to the preview.
+
+> **Note:** Fixed in STIG Manager 1.6.19: in 1.6.18 and earlier the web client's sign-out did not end the session by itself. It opened a Keycloak page headed “Logging out” that asks “Do you want to log out?”, and the session at the identity provider ended only when the person clicked Logout on that page. A person who closed that page or moved away from it was still signed in: a new tab on the same address opened the application without asking for the password, and the other tabs of the application remained signed in. From 1.6.19 the sign-out ends the session everywhere without a confirmation page. This was measured on the test server on 2026-11-18, on both the legacy client and the preview, and the old behaviour was measured on the same server on the same day for comparison. Step 16.7 gives the check to run after an update.
 
 > **Note:** For STIG Manager and the Watcher, download the Windows standalone binary (stig-manager-win-x.x.x.zip / stigman-watcher-win-x.x.x.zip) from the GitHub Releases pages. For Caddy, download the Windows amd64 binary from the GitHub Releases page for the version above (the caddyserver.com download page only serves the newest build). For WinSW, download WinSW-x64.exe.
 
@@ -142,10 +144,10 @@ New-Item -ItemType Directory -Path C:\Installers -Force
 Copy the following files into C:\Installers:
 
 - mysql-8.4.13-winx64.msi
-- microsoft-jdk-17.0.21.0.2-windows-x64.zip
-- microsoft-jdk-17.0.21.0.2-windows-x64.zip.sha256sum.txt
+- microsoft-jdk-17.0.21.1-windows-x64.zip
+- microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt
 - keycloak-26.8.2.zip
-- stig-manager-win-1.6.18.zip
+- stig-manager-win-1.6.19.zip
 - stigman-watcher-win-1.6.9.zip (optional, Section 10)
 - caddy_2.11.9_windows_amd64.zip (contains caddy.exe; Step 6.1 extracts it)
 - WinSW-x64.exe
@@ -296,35 +298,36 @@ EXIT;
 
 Keycloak requires Java 17 to run. Microsoft’s build of OpenJDK is recommended for Windows Server.
 
-1. Download the OpenJDK ZIP and its published SHA-256 file from learn.microsoft.com/java/openjdk/download (the 17.0.21.0.2 section, Windows x64 zip) into C:\Installers:
+1. Download the OpenJDK ZIP and its published SHA-256 file from learn.microsoft.com/java/openjdk/download (the 17.0.21.1 section, Windows x64 zip) into C:\Installers:
 
 ```
-$jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-17.0.21.0.2-windows-x64.zip"
-curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.0.2-windows-x64.zip $jdkZip
-curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.0.2-windows-x64.zip.sha256sum.txt "$jdkZip.sha256sum.txt"
+$jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-17.0.21.1-windows-x64.zip"
+curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip $jdkZip
+curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt "$jdkZip.sha256sum.txt"
 ```
 
 2. Verify the download against the published digest. Only if the comparison prints True, continue:
 
 ```
-$published = ((Get-Content C:\Installers\microsoft-jdk-17.0.21.0.2-windows-x64.zip.sha256sum.txt) -split '\s+')[0]
-$actual = (Get-FileHash C:\Installers\microsoft-jdk-17.0.21.0.2-windows-x64.zip -Algorithm SHA256).Hash
+$published = ((Get-Content C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt) -split '\s+')[0]
+$actual = (Get-FileHash C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip -Algorithm SHA256).Hash
 $published -eq $actual
 ```
 
-3. Extract the ZIP into C:\Program Files\Microsoft, then rename the folder it creates (the +1 is the build number; dropping it keeps the path free of special characters):
+3. Extract the ZIP into C:\Program Files\Microsoft, then rename the folder it creates (the +N is the build number; dropping it keeps the path free of special characters). The number is not always +1 — 17.0.21.1 extracts as jdk-17.0.21.1+2 — so find the extracted folder by pattern and rename that:
 
 ```
-Expand-Archive C:\Installers\microsoft-jdk-17.0.21.0.2-windows-x64.zip -DestinationPath 'C:\Program Files\Microsoft'
-Rename-Item 'C:\Program Files\Microsoft\jdk-17.0.21.0.2+1' 'jdk-17.0.21.0.2'
+Expand-Archive C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip -DestinationPath 'C:\Program Files\Microsoft'
+$newJdk = (Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like 'jdk-17.0.21.1+*').Name
+Rename-Item "C:\Program Files\Microsoft\$newJdk" 'jdk-17.0.21.1'
 ```
 
 4. Remove the compromised eMudhra root from the new JDK’s truststore. The private keys of eight eMudhra intermediate CA certificates were compromised (openjdk.org/emudhra; OpenJDK advisories 2026-10-21 and 2026-10-24, CVE-2026-114820), and this build still trusts one of the affected roots. Back up the keystore beside it, list the entries, and delete the entry shown (Microsoft names entries by their full DN, not by the short aliases used in the OpenJDK advisory):
 
 ```
-Copy-Item 'C:\Program Files\Microsoft\jdk-17.0.21.0.2\lib\security\cacerts' 'C:\Program Files\Microsoft\jdk-17.0.21.0.2\lib\security\cacerts.bak'
-& 'C:\Program Files\Microsoft\jdk-17.0.21.0.2\bin\keytool.exe' -list -cacerts -storepass changeit | Select-String emsign,emudhra
-& 'C:\Program Files\Microsoft\jdk-17.0.21.0.2\bin\keytool.exe' -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
+Copy-Item 'C:\Program Files\Microsoft\jdk-17.0.21.1\lib\security\cacerts' 'C:\Program Files\Microsoft\jdk-17.0.21.1\lib\security\cacerts.bak'
+& 'C:\Program Files\Microsoft\jdk-17.0.21.1\bin\keytool.exe' -list -cacerts -storepass changeit | Select-String emsign,emudhra
+& 'C:\Program Files\Microsoft\jdk-17.0.21.1\bin\keytool.exe' -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
 ```
 
 changeit is the JDK cacerts keystore’s documented default password, not a site secret. If the list command prints nothing, a newer JDK build has already removed the root and there is nothing to delete; a delete that reports “alias does not exist” means the same and is harmless.
@@ -332,18 +335,18 @@ changeit is the JDK cacerts keystore’s documented default password, not a site
 5. Set the JAVA_HOME environment variable:
 
 ```
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.0.2', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.1', 'Machine')
 ```
 
 6. Refresh your session and verify Java is accessible:
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.0.2'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 java -version
 ```
 
-You should see output showing OpenJDK 17.0.21.0.2.
+You should see output showing OpenJDK 17.0.21.1.
 
 > **Note:** The SetEnvironmentVariable command persists JAVA_HOME permanently, but the current PowerShell session needs the two $env lines to pick it up immediately. New PowerShell windows will have it automatically.
 
@@ -450,7 +453,7 @@ $headers = @{ Authorization = 'Bearer ' + $token.access_token; 'Content-Type' = 
 $realmJson = Get-Content C:\Installers\stigman-realm.json -Raw
 ```
 
-Set the server address below to the host name or IP address that users enter in their browsers, without https:// or a path. Keycloak must return users only to this server. If users use more than one address, add each additional HTTPS callback under Clients, stig-manager, Valid redirect URIs after import. Use exact callback paths where known; retain a path wildcard only for required application entry paths.
+Set the server address below to the host name or IP address that users enter in their browsers, without https:// or a path. Keycloak must return users only to this server. If users use more than one address, add each additional HTTPS callback under Clients, stig-manager, Valid redirect URIs after import. Use exact callback paths where known; retain a path wildcard only for required application entry paths. STIG Manager 1.6.19 and later also serve a preview of the new web client at /client-v2/, and the wildcard callback covers it. If you replace the wildcard with exact paths, add /client-v2/ and /client-v2/reauth.html as well, or nobody can sign in to the preview.
 
 ```
 $serverAddress = '<server-address>'
@@ -491,7 +494,7 @@ Create the directory and extract:
 ```
 New-Item -ItemType Directory -Path C:\Services\stig-manager -Force
 cd C:\Installers
-Expand-Archive stig-manager-win-1.6.18.zip -DestinationPath C:\Services\stig-manager
+Expand-Archive stig-manager-win-1.6.19.zip -DestinationPath C:\Services\stig-manager
 ```
 
 Verify the executable was extracted:
@@ -500,7 +503,7 @@ Verify the executable was extracted:
 Test-Path C:\Services\stig-manager\stig-manager-win.exe
 ```
 
-> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.18\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
+> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.19\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
 
 ### Step 5.2: Set Up WinSW Service Wrapper
 
@@ -561,6 +564,8 @@ Copy-Item C:\Installers\stig-manager-svc.xml C:\Services\stig-manager\stig-manag
 > **Important:** Replace STIGman_DB_2026! with the stigman database password from Step 2.3. Replace YOUR_SERVER_IP in STIGMAN_CLIENT_OIDC_PROVIDER with the same IP or hostname used in keycloak.conf.
 
 > **Note:** STIGMAN_OIDC_PROVIDER is the server-to-server URL (localhost). STIGMAN_CLIENT_OIDC_PROVIDER is the URL browsers use to reach Keycloak through Caddy. These must be different. The \<depend> tags ensure STIG Manager waits for MySQL and Keycloak to start first.
+
+> **Note:** Optional, from STIG Manager 1.6.19: add \<env name="STIGMAN_CLIENT_HISTORY_BASE" value="/" /> to make the new client use path-style addresses instead of addresses with a # fragment. It is needed only where a tool that sends links to users, such as an email gateway or a ticketing system, removes the part of an address after the #. Leave it out otherwise; the legacy client is not affected by it.
 
 Create the temp folder named by TEMP and TMP (either option above needs it):
 
@@ -650,7 +655,7 @@ All commands in this section must be run in an elevated (Administrator) PowerShe
 Before registering Keycloak as a service, it must be built for production mode. The build step reads keycloak.conf and optimizes Keycloak’s startup configuration.
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.0.2'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
 cd C:\Services\keycloak-26.8.2
 .\bin\kc.bat build
 ```
@@ -670,7 +675,7 @@ Copy `keycloak-svc.xml` from deliverables\service-configs, or create it manually
   <description>Keycloak OIDC Identity Provider for STIG Manager</description>
   <executable>cmd.exe</executable>
   <arguments>/c "%BASE%\bin\kc.bat" start --optimized</arguments>
-  <env name="JAVA_HOME" value="C:\Program Files\Microsoft\jdk-17.0.21.0.2" />
+  <env name="JAVA_HOME" value="C:\Program Files\Microsoft\jdk-17.0.21.1" />
   <workingdirectory>%BASE%</workingdirectory>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>
@@ -760,7 +765,7 @@ $api = Invoke-RestMethod -Uri 'http://localhost:54000/api/op/definition'
 Write-Host "STIG Manager version: $($api.info.version)"
 ```
 
-You should see: STIG Manager version: 1.6.18
+You should see: STIG Manager version: 1.6.19
 
 Also verify Keycloak is serving the STIG Manager realm:
 
@@ -817,7 +822,7 @@ Get-Content 'C:\Program Files\MySQL\MySQL Server 8.4\data\*.err' -Tail 30
 JAVA_HOME environment variable is not set or the current session has not picked it up. Run:
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.0.2'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 ```
 
@@ -1374,14 +1379,14 @@ Write-Host "Backup written to $dump"
 First check that the release page publishes the Windows archive. A release can be announced before its files are attached: the Assets section of the release page then lists only “Source code (zip)” and “Source code (tar.gz)”, and the download address below returns 404. This command asks for the archive itself and prints the HTTP status:
 
 ```
-$ver = '1.6.18'
+$ver = '1.6.19'
 $url = "https://github.com/NUWCDIVNPT/stig-manager/releases/download/$ver/stig-manager-win-$ver.zip"
 curl.exe -sIL -o NUL -w "%{http_code}`n" $url
 ```
 
-> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet. Wait and run the command again later; do not install a different file and do not build the application yourself. For 1.6.18 the command printed 200 on 2026-11-10; the release page had published no files until that day.
+> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet. Wait and run the command again later; do not install a different file and do not build the application yourself. For 1.6.19 the command printed 200 on 2026-11-18, the day the release was published.
 
-When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.18):
+When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.19):
 
 ```
 Invoke-WebRequest -Uri $url -OutFile "C:\Installers\stig-manager-win-$ver.zip"
@@ -1449,7 +1454,7 @@ In the log, confirm these signals in order (press Ctrl+C to stop following). Whe
 "type":"state-changed" ... "currentState":"available" ... "db":true,"oidc":true
 ```
 
-> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”.
+> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”. STIG Manager 1.6.19 runs no migration, so it logs “MySQL schema is up to date” instead.
 
 If there is no migration in the release, you will instead see “MySQL schema is up to date” followed by the state-changed line. Either way, the final state must be available with both db and oidc true.
 
@@ -1472,7 +1477,9 @@ If the release notes for the version you are installing mention a change to sign
 
 Then return to the first tab and, if the “Logging out” page is still shown, click Logout on it.
 
-> **Note:** On STIG Manager 1.6.18 and 1.6.17 this check fails: the sign-out stops at the “Logging out” page, the other tabs stay signed in, and a new tab opens the application without the password until the person clicks Logout on that page. That is the known issue described in Section 1, not a fault in the update. On the test server on 2026-11-08, a build of the upstream development branch that carries the fix went straight from the sign-out to the sign-in page, with no “Logging out” page, and the check passed in every tab. Record the result either way, and report a failure on a version later than 1.6.18 whose release notes say the sign-out was fixed.
+> **Note:** On STIG Manager 1.6.18 and 1.6.17 this check fails: the sign-out stops at the “Logging out” page, the other tabs stay signed in, and a new tab opens the application without the password until the person clicks Logout on that page. That is the known issue described in Section 1, not a fault in the update. From STIG Manager 1.6.19 the sign-out ends the session everywhere without a confirmation page, and the check passes in every tab. This was measured on the test server on 2026-11-18 on both the legacy client at / and the preview at /client-v2/, and the failing behaviour was measured on the same server on the same day on 1.6.18 for comparison. Record the result either way, and report a failure on a version later than 1.6.19.
+
+Ask every user to close their open STIG Manager browser tabs after the upgrade. A tab that was left open from the previous release keeps the old sign-in worker, and a new tab opened before the old one is closed may fail to sign in.
 
 Once the API is confirmed healthy, restart the Watcher (if installed) and confirm it reconnects:
 
@@ -1906,14 +1913,14 @@ $svc = [xml](Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw)
 [System.Environment]::GetEnvironmentVariable('JAVA_HOME','Machine')
 ```
 
-Read the release notes at learn.microsoft.com/en-us/java/openjdk/release-notes for the version you are moving to, and any OpenJDK vulnerability advisories it links (openjdk.org/groups/vulnerability/advisories). Security releases land on the quarterly CPU schedule, but advisories outside it appear at any time — the eMudhra root compromise handled in step 4 was published that way, days after the October 2026 CPU.
+Read the release notes at learn.microsoft.com/en-us/java/openjdk/release-notes for the version you are moving to, and any OpenJDK vulnerability advisories it links (openjdk.org/groups/vulnerability/advisories). Security releases land on the quarterly CPU schedule, but advisories outside it appear at any time — the eMudhra root compromise handled in step 4 was published that way, days after the October 2026 CPU, and the 2026-11-17 advisory that 17.0.21.1 fixes was published four weeks after that CPU.
 
 **2. Download the ZIP and verify it**
 
 Take the Windows x64 zip and its SHA-256 file from the target version’s section of learn.microsoft.com/en-us/java/openjdk/download. The links are aka.ms short links that redirect to Microsoft’s download CDN, so curl.exe needs -L; without it curl writes a zero-byte file.
 
 ```
-$ver = '17.0.21.0.2'
+$ver = '17.0.21.1'
 $jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-${ver}-windows-x64.zip"
 curl.exe -sL -o "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip" $jdkZip
 curl.exe -sL -o "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip.sha256sum.txt" "$jdkZip.sha256sum.txt"
@@ -1933,20 +1940,21 @@ $published -eq $actual    # must print True
 Expand-Archive "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip" -DestinationPath 'C:\Program Files\Microsoft'
 ```
 
-The archive extracts to a folder whose name is the version plus the build number (for 17.0.21.0.2 that is jdk-17.0.21.0.2+1). Rename it so the path has no + in it:
+The archive extracts to a folder whose name is the version plus the build number (for 17.0.21.1 that is jdk-17.0.21.1+2 — the build number is not always +1, so find the extracted folder by pattern instead of hard-coding it). Rename it so the path has no + in it:
 
 ```
-Rename-Item "C:\Program Files\Microsoft\jdk-${ver}+1" "jdk-${ver}"
+$newJdk = (Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like "jdk-${ver}+*").Name
+Rename-Item "C:\Program Files\Microsoft\$newJdk" "jdk-${ver}"
 & "C:\Program Files\Microsoft\jdk-${ver}\bin\java.exe" -version
 ```
 
-This must print openjdk version "17.0.21.0.2" — the same five-part string the download page uses.
+This must print openjdk version "17.0.21.1" — the same five-part string the download page uses.
 
 **4. Remove the compromised eMudhra roots from BOTH JDKs**
 
-In October 2026 the private keys of eight eMudhra intermediate CA certificates were compromised (openjdk.org/emudhra; OpenJDK advisories 2026-10-21 and 2026-10-24, CVE-2026-114820, CVSS 9.1). A runtime that still trusts the roots those intermediates chain to can be made to trust forged certificates; for Keycloak the path that matters is outbound TLS, which in production includes the LDAPS connection to Active Directory. The 17.0.21.0.2 build does not fix this — its release notes name no fix for JDK-8395690 — so the interim action from openjdk.org/emudhra applies: delete the affected roots by hand, backing up the keystore first. Do the old JDK as well as the new one: the rollback in step 7 runs on the old JDK, and a rollback must not roll back into trusting the compromised roots.
+In October 2026 the private keys of eight eMudhra intermediate CA certificates were compromised (openjdk.org/emudhra; OpenJDK advisories 2026-10-21 and 2026-10-24, CVE-2026-114820, CVSS 9.1). A runtime that still trusts the roots those intermediates chain to can be made to trust forged certificates; for Keycloak the path that matters is outbound TLS, which in production includes the LDAPS connection to Active Directory. The 17.0.21.1 build does not fix this either — its release notes link only the 2026-11-17 advisory, which does not list CVE-2026-114820 and names no fix for JDK-8395690 — so the interim action from openjdk.org/emudhra applies: delete the affected roots by hand, backing up the keystore first. Do the old JDK as well as the new one: the rollback in step 7 runs on the old JDK, and a rollback must not roll back into trusting the compromised roots.
 
-Microsoft’s keytool names truststore entries by their full DN, not by the short aliases (emsignrootcag1 and so on) used in the advisory, so list the entries first and delete what is actually there. A 17.0.21.0.2 build has one entry:
+Microsoft’s keytool names truststore entries by their full DN, not by the short aliases (emsignrootcag1 and so on) used in the advisory, so list the entries first and delete what is actually there. A 17.0.21.1 build has one entry (checked on the test server on 2026-11-18: 118 truststore entries, one of them the emSign G1 root):
 
 ```
 Copy-Item "C:\Program Files\Microsoft\jdk-${ver}\lib\security\cacerts" "C:\Program Files\Microsoft\jdk-${ver}\lib\security\cacerts.bak"
@@ -1954,7 +1962,7 @@ Copy-Item "C:\Program Files\Microsoft\jdk-${ver}\lib\security\cacerts" "C:\Progr
 & "C:\Program Files\Microsoft\jdk-${ver}\bin\keytool.exe" -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
 ```
 
-Then the same three commands against the old JDK (C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot), whose truststore has four eMudhra (emSign) roots to remove. The first two correspond to roots the advisory names (emsignrootcag1, emsigneccrootcag3); the other two, C1 and ECC C3, are not named by the advisory but are operated by the same company and are already absent from Microsoft’s 17.0.21.0.2 build, so they are removed too:
+Then run the same list-and-delete against the old JDK (C:\Program Files\Microsoft\jdk-17.0.21.0.2). A JDK set up by the 2026-10-26 procedure already has a clean truststore, and the list prints nothing. An older JDK (for example C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot) can still hold four eMudhra (emSign) roots: the first two correspond to roots the advisory names (emsignrootcag1, emsigneccrootcag3); the other two, C1 and ECC C3, are not named by the advisory but are operated by the same company and are absent from Microsoft’s newer builds, so they are removed too:
 
 - cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in
 - cn=emsign_ecc_root_ca_-_g3,o=emudhra_technologies_limited,ou=emsign_pki,c=in
@@ -1965,14 +1973,14 @@ Delete each with the same keytool -delete command, substituting the alias. chang
 
 **5. Re-point the runtime**
 
-JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.2\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then edit the env line with a plain string replacement:
+JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.2\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then edit the env line with a plain string replacement — the old folder name first, the new one second (if step 1 showed a different old folder, use that name):
 
 ```
 Copy-Item C:\Services\keycloak-26.8.2\keycloak-svc.xml C:\Services\keycloak-26.8.2\keycloak-svc.xml.bak
 $xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
-$xml = $xml.Replace('jdk-17.0.20.101-hotspot', 'jdk-17.0.21.0.2')
+$xml = $xml.Replace('jdk-17.0.21.0.2', 'jdk-17.0.21.1')
 Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.0.2', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.1', 'Machine')
 ```
 
 **6. Restart and verify**
@@ -1993,7 +2001,7 @@ Then prove the re-point took effect — the one check that shows which JDK the s
 Get-CimInstance Win32_Process -Filter "name='java.exe'" | Select-Object -ExpandProperty ExecutablePath
 ```
 
-It must print C:\Program Files\Microsoft\jdk-17.0.21.0.2\bin\java.exe. Then verify the rest of the stack (all three must print 200):
+It must print C:\Program Files\Microsoft\jdk-17.0.21.1\bin\java.exe. Then verify the rest of the stack (all three must print 200):
 
 ```
 Get-Service MySQL84, Keycloak, STIGManager, Caddy, STIGManagerWatcher | Format-Table Name, Status
@@ -2014,14 +2022,14 @@ If Keycloak misbehaves on the new JDK, put the old one back — both JAVA_HOME p
 
 ```
 $xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
-$xml = $xml.Replace('jdk-17.0.21.0.2', 'jdk-17.0.20.101-hotspot')
+$xml = $xml.Replace('jdk-17.0.21.1', 'jdk-17.0.21.0.2')
 Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.0.2', 'Machine')
 ```
 
 Confirm the ExecutablePath check names the old folder, and investigate. The old JDK folder is otherwise untouched, so this takes about a minute once the services are stopped.
 
-> **Note:** The whole round trip was run on the test server on 2026-10-26, from 17.0.20.101 to 17.0.21.0.2 and back and forward again: download 178.6 MB verified against the published SHA-256; extract and rename into C:\Program Files\Microsoft; the eMudhra roots removed from both JDKs with cacerts backups kept beside them; Keycloak started on the new JDK with OIDC discovery answering 200 within 15 seconds of Start-Service, the whole stack healthy and sign-in through the proxy working. The rollback ran the step-7 commands and came up healthy on the old JDK — with the roots already removed from its truststore, so the rollback did not undo the security fix — and the forward direction was then re-applied with the same results. Stopping the three services took 15.6 s (Keycloak dominates); each stop-and-start cycle about 50–60 s. The zip installs no MSI entry, nothing appears in Programs and Features, and no Windows service definition changes — only Keycloak is restarted. Set-Content -Encoding UTF8 rewrites the service XML with a BOM, which the WinSW wrapper reads without complaint — verified by the restarts in both directions.
+> **Note:** The whole round trip was run on the test server on 2026-11-18, from 17.0.21.0.2 to 17.0.21.1 and back and forward again: download 187.3 MB verified against the published SHA-256 (a07e270f86aec056d9c2acf981eb64a38e30814dacfadbc5f80f31c55d5a4427); the archive extracted as jdk-17.0.21.1+2 — the build number was +2, not +1, so the rename finds the folder by pattern rather than a hard-coded +1; the emSign G1 root was still present in the new build (118 truststore entries) and was deleted with a cacerts.bak kept beside it (117 entries after), while the old JDK's truststore was already clean from the 2026-10-26 procedure, so its list printed nothing; Keycloak started on the new JDK with OIDC discovery answering 200 within 15 seconds of Start-Service, all five services Running, the three curl checks 200, a service-account sign-in through the proxy working, and a browser sign-in over HTTP/2 loading 118 resources with no failed requests and no console errors. The rollback ran the step-7 commands and came up healthy on 17.0.21.0.2 — the java.exe path confirmed the old folder — and the forward direction was then re-applied with the same results. Each stop-and-start cycle took about a minute; stopping the three services took 15–35 s (Keycloak dominates). The zip installs no MSI entry, nothing appears in Programs and Features, and no Windows service definition changes — only Keycloak is restarted, and only the two JAVA_HOME references move. Set-Content -Encoding UTF8 rewrites the service XML with a BOM, which the WinSW wrapper reads without complaint — verified by the restarts in both directions. (The 2026-10-26 round trip from 17.0.20.101 to 17.0.21.0.2 was verified the same way.)
 
 ## 17. Customize the Home Page (Optional)
 

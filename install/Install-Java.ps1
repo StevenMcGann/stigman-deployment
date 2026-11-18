@@ -15,7 +15,7 @@ if (Test-Path $javaExe) {
     Write-Ok "JDK already present at $JdkHome"
 } else {
     # If more than one version has been staged, take the newest: by name alone
-    # 17.0.19 sorts before 17.0.20 and 17.0.21.0.2. Versions can have five parts,
+    # 17.0.19 sorts before 17.0.20 and 17.0.21.1. Versions can have five parts,
     # which [version] cannot hold, so sort on the parts zero-padded to a fixed
     # width - a plain string sort of the padded parts orders like a version.
     $newest = {
