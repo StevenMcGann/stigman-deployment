@@ -108,7 +108,7 @@ Download all of the following before starting the installation:
 | Component | Version | Download | Purpose |
 |----|----|----|----|
 | MySQL Community Server | 8.4.13 (MSI) | dev.mysql.com/downloads/mysql | Database backend (STIG Manager 1.6.17 and later needs 8.4.0 or later) |
-| Microsoft OpenJDK | 17.0.21.1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
+| Microsoft OpenJDK | 17.0.21.1-1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
 | Keycloak | 26.8.2 (ZIP) | keycloak.org/downloads | Identity/auth provider (OIDC) |
 | STIG Manager | 1.6.19 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
 | STIG Manager Watcher | 1.6.9 (ZIP) | github.com/NUWCDIVNPT/stigman-watcher | Automated file import (optional, Section 10) |
@@ -144,8 +144,8 @@ New-Item -ItemType Directory -Path C:\Installers -Force
 Copy the following files into C:\Installers:
 
 - mysql-8.4.13-winx64.msi
-- microsoft-jdk-17.0.21.1-windows-x64.zip
-- microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt
+- microsoft-jdk-17.0.21.1-1-windows-x64.zip
+- microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt
 - keycloak-26.8.2.zip
 - stig-manager-win-1.6.19.zip
 - stigman-watcher-win-1.6.9.zip (optional, Section 10)
@@ -298,59 +298,59 @@ EXIT;
 
 Keycloak requires Java 17 to run. Microsoft’s build of OpenJDK is recommended for Windows Server.
 
-1. Download the OpenJDK ZIP and its published SHA-256 file from learn.microsoft.com/java/openjdk/download (the 17.0.21.1 section, Windows x64 zip) into C:\Installers:
+1. Download the OpenJDK ZIP and its published SHA-256 file from learn.microsoft.com/java/openjdk/download (the 17.0.21.1-1 security re-spin section, Windows x64 zip) into C:\Installers. The local filenames retain -1 so that the corrected package cannot be confused with the original 17.0.21.1 package:
 
 ```
-$jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-17.0.21.1-windows-x64.zip"
-curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip $jdkZip
-curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt "$jdkZip.sha256sum.txt"
+$jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-17.0.21.1-1-windows-x64.zip"
+curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-1-windows-x64.zip $jdkZip
+curl.exe -sL -o C:\Installers\microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt "$jdkZip.sha256sum.txt"
 ```
 
 2. Verify the download against the published digest. Only if the comparison prints True, continue:
 
 ```
-$published = ((Get-Content C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip.sha256sum.txt) -split '\s+')[0]
-$actual = (Get-FileHash C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip -Algorithm SHA256).Hash
+$published = ((Get-Content C:\Installers\microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt) -split '\s+')[0]
+$actual = (Get-FileHash C:\Installers\microsoft-jdk-17.0.21.1-1-windows-x64.zip -Algorithm SHA256).Hash
 $published -eq $actual
 ```
 
-3. Extract the ZIP into C:\Program Files\Microsoft, then rename the folder it creates (the +N is the build number; dropping it keeps the path free of special characters). The number is not always +1 — 17.0.21.1 extracts as jdk-17.0.21.1+2 — so find the extracted folder by pattern and rename that:
+The corrected archive is 187,838,519 bytes and its SHA-256 hash is 364901796b376c427b4a0ff1caebc7ed37c0b055d6a1846b2e2258fc3b166683. The original 17.0.21.1 archive has a different size and hash; do not use it.
+
+3. Extract the ZIP into C:\Program Files\Microsoft. The archive extracts as jdk-17.0.21.1+2, just as the original 17.0.21.1 archive did. Rename it to jdk-17.0.21.1-1 so that the two builds can remain side by side:
 
 ```
-Expand-Archive C:\Installers\microsoft-jdk-17.0.21.1-windows-x64.zip -DestinationPath 'C:\Program Files\Microsoft'
-$newJdk = (Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like 'jdk-17.0.21.1+*').Name
-Rename-Item "C:\Program Files\Microsoft\$newJdk" 'jdk-17.0.21.1'
+Expand-Archive C:\Installers\microsoft-jdk-17.0.21.1-1-windows-x64.zip -DestinationPath 'C:\Program Files\Microsoft'
+$extracted = Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like 'jdk-17.0.21.1+*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+Rename-Item $extracted.FullName 'jdk-17.0.21.1-1'
 ```
 
-4. Remove the compromised eMudhra root from the new JDK’s truststore. The private keys of eight eMudhra intermediate CA certificates were compromised (openjdk.org/emudhra; OpenJDK advisories 2026-10-21 and 2026-10-24, CVE-2026-114820), and this build still trusts one of the affected roots. Back up the keystore beside it, list the entries, and delete the entry shown (Microsoft names entries by their full DN, not by the short aliases used in the OpenJDK advisory):
+4. Verify the corrected truststore. Microsoft states that this re-spin contains no Java source-code changes; it updates cacerts for the eMudhra follow-up and Mozilla Network Security Services 3.134 root-store changes. The corrected Windows x64 build has 109 entries and no eMudhra or emSign entry:
 
 ```
-Copy-Item 'C:\Program Files\Microsoft\jdk-17.0.21.1\lib\security\cacerts' 'C:\Program Files\Microsoft\jdk-17.0.21.1\lib\security\cacerts.bak'
-& 'C:\Program Files\Microsoft\jdk-17.0.21.1\bin\keytool.exe' -list -cacerts -storepass changeit | Select-String emsign,emudhra
-& 'C:\Program Files\Microsoft\jdk-17.0.21.1\bin\keytool.exe' -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
+& 'C:\Program Files\Microsoft\jdk-17.0.21.1-1\bin\keytool.exe' -list -cacerts -storepass changeit | Select-String 'keystore contains|emsign|emudhra|aaa_certificate_services'
 ```
 
-changeit is the JDK cacerts keystore’s documented default password, not a site secret. If the list command prints nothing, a newer JDK build has already removed the root and there is nothing to delete; a delete that reports “alias does not exist” means the same and is harmless.
+The command must print only “Your keystore contains 109 entries”. changeit is the JDK cacerts keystore’s documented default password, not a site secret. The nine removed public roots are listed in Step 16.12; an enterprise Active Directory certificate chain is unaffected unless it depends on one of those public roots.
 
 5. Set the JAVA_HOME environment variable:
 
 ```
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.1', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.1-1', 'Machine')
 ```
 
 6. Refresh your session and verify Java is accessible:
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 java -version
 ```
 
-You should see output showing OpenJDK 17.0.21.1.
+You should see OpenJDK 17.0.21.1 and runtime build Microsoft-16142590. The product version is the same as the original release, so the Microsoft build ID is the check that identifies this re-spin.
 
 > **Note:** The SetEnvironmentVariable command persists JAVA_HOME permanently, but the current PowerShell session needs the two $env lines to pick it up immediately. New PowerShell windows will have it automatically.
 
-> **Note:** Use the ZIP distribution, never the MSI: the MSI removes the previous JDK as part of installing the new one — on the test server an MSI update left only an empty husk of the old JDK folder — which takes away the rollback the update procedure in Step 16.12 relies on. The aka.ms download links redirect to Microsoft’s CDN; curl.exe follows redirects only with -L, and without it the file arrives empty.
+> **Note:** Use the ZIP distribution and this side-by-side procedure, not an MSI upgrade. An MSI upgrade removed the previous JDK in earlier testing; Microsoft’s re-spin notes say that the original and updated MSIs install side by side, but that installation path was not tested here. The ZIP procedure preserves the earlier folder as the rollback. The aka.ms download links redirect to Microsoft’s CDN; curl.exe follows redirects only with -L, and without it the file arrives empty.
 
 ## 4. Install and Configure Keycloak
 
@@ -655,7 +655,7 @@ All commands in this section must be run in an elevated (Administrator) PowerShe
 Before registering Keycloak as a service, it must be built for production mode. The build step reads keycloak.conf and optimizes Keycloak’s startup configuration.
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
 cd C:\Services\keycloak-26.8.2
 .\bin\kc.bat build
 ```
@@ -675,7 +675,7 @@ Copy `keycloak-svc.xml` from deliverables\service-configs, or create it manually
   <description>Keycloak OIDC Identity Provider for STIG Manager</description>
   <executable>cmd.exe</executable>
   <arguments>/c "%BASE%\bin\kc.bat" start --optimized</arguments>
-  <env name="JAVA_HOME" value="C:\Program Files\Microsoft\jdk-17.0.21.1" />
+  <env name="JAVA_HOME" value="C:\Program Files\Microsoft\jdk-17.0.21.1-1" />
   <workingdirectory>%BASE%</workingdirectory>
   <log mode="roll-by-size">
     <sizeThreshold>10240</sizeThreshold>
@@ -822,7 +822,7 @@ Get-Content 'C:\Program Files\MySQL\MySQL Server 8.4\data\*.err' -Tail 30
 JAVA_HOME environment variable is not set or the current session has not picked it up. Run:
 
 ```
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 ```
 
@@ -1901,26 +1901,30 @@ Only if the data was damaged (the server will not start, or the schemas fail int
 
 Keycloak is the only component that runs on Java, so a JDK update touches exactly one service. The JDK lives in a version-named folder like Keycloak does (Step 16.9), so the pattern is the same: install the new version beside the old, re-point the two places that name the runtime, and keep the old folder as the rollback. No Keycloak rebuild is needed: kc.bat build bakes keycloak.conf into the optimized start image, not the JVM.
 
-> **Important:** Use the ZIP distribution, never the MSI. The MSI removes the previous JDK as part of installing the new one — on the test server an MSI update left an empty husk of the old folder — so it destroys the rollback this procedure relies on.
+> **Important:** Use the ZIP distribution and this side-by-side procedure, not an MSI upgrade. An MSI upgrade removed the previous JDK in earlier testing; Microsoft’s re-spin notes say that the original and updated MSIs install side by side, but that installation path was not tested here. The ZIP procedure preserves the earlier folder as the rollback.
 
 **1. Check what you are running on, and read the release notes**
 
-The Keycloak service reads its JDK from the env line in keycloak-svc.xml — that file is the source of truth, not the machine-wide JAVA_HOME. Confirm what both say before changing anything:
+The Keycloak service reads its JDK from the env line in keycloak-svc.xml — that file is the source of truth, not the machine-wide JAVA_HOME. Run all of these steps in one elevated PowerShell window, because later steps use the variables set here. Confirm what both JAVA_HOME values say before changing anything:
 
 ```
 $svc = [xml](Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw)
-($svc.service.env | Where-Object { $_.name -eq 'JAVA_HOME' }).value
+$oldHome = ($svc.service.env | Where-Object { $_.name -eq 'JAVA_HOME' }).value
+$oldJdk = Split-Path $oldHome -Leaf
+$oldHome
 [System.Environment]::GetEnvironmentVariable('JAVA_HOME','Machine')
 ```
 
-Read the release notes at learn.microsoft.com/en-us/java/openjdk/release-notes for the version you are moving to, and any OpenJDK vulnerability advisories it links (openjdk.org/groups/vulnerability/advisories). Security releases land on the quarterly CPU schedule, but advisories outside it appear at any time — the eMudhra root compromise handled in step 4 was published that way, days after the October 2026 CPU, and the 2026-11-17 advisory that 17.0.21.1 fixes was published four weeks after that CPU.
+Read the release notes at learn.microsoft.com/en-us/java/openjdk/release-notes for the version you are moving to, and any OpenJDK vulnerability advisories it links (openjdk.org/groups/vulnerability/advisories). Also read packaging known issues: the 17.0.21.1-1 security re-spin has the same OpenJDK product version and internal folder name as the original 17.0.21.1 package, so its Microsoft build ID, archive hash and truststore are what distinguish it. Security releases land on the quarterly Critical Patch Update schedule, but advisories and re-spins outside it appear at any time.
 
 **2. Download the ZIP and verify it**
 
-Take the Windows x64 zip and its SHA-256 file from the target version’s section of learn.microsoft.com/en-us/java/openjdk/download. The links are aka.ms short links that redirect to Microsoft’s download CDN, so curl.exe needs -L; without it curl writes a zero-byte file.
+Take the Windows x64 zip and its SHA-256 file from the target version’s section of learn.microsoft.com/en-us/java/openjdk/download. The links are aka.ms short links that redirect to Microsoft’s download CDN, so curl.exe needs -L; without it curl writes a zero-byte file. For this re-spin, $ver is the package version, $product is the unchanged OpenJDK product version used by the archive’s internal folder, and $newJdk is the distinct installation folder:
 
 ```
-$ver = '17.0.21.1'
+$ver = '17.0.21.1-1'
+$product = '17.0.21.1'
+$newJdk = "jdk-$ver"
 $jdkZip = "https://aka.ms/download-jdk/microsoft-jdk-${ver}-windows-x64.zip"
 curl.exe -sL -o "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip" $jdkZip
 curl.exe -sL -o "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip.sha256sum.txt" "$jdkZip.sha256sum.txt"
@@ -1940,47 +1944,52 @@ $published -eq $actual    # must print True
 Expand-Archive "C:\Installers\microsoft-jdk-${ver}-windows-x64.zip" -DestinationPath 'C:\Program Files\Microsoft'
 ```
 
-The archive extracts to a folder whose name is the version plus the build number (for 17.0.21.1 that is jdk-17.0.21.1+2 — the build number is not always +1, so find the extracted folder by pattern instead of hard-coding it). Rename it so the path has no + in it:
+The original and re-spin archives both extract as jdk-17.0.21.1+2. Find the newly extracted folder and rename it to jdk-17.0.21.1-1, leaving the original jdk-17.0.21.1 folder untouched:
 
 ```
-$newJdk = (Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like "jdk-${ver}+*").Name
-Rename-Item "C:\Program Files\Microsoft\$newJdk" "jdk-${ver}"
-& "C:\Program Files\Microsoft\jdk-${ver}\bin\java.exe" -version
+$extracted = Get-ChildItem 'C:\Program Files\Microsoft' -Directory | Where-Object Name -like "jdk-${product}+*" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$extracted.FullName
+Rename-Item $extracted.FullName $newJdk
+& "C:\Program Files\Microsoft\$newJdk\bin\java.exe" -version
 ```
 
-This must print openjdk version "17.0.21.1" — the same five-part string the download page uses.
+This must print openjdk version "17.0.21.1" and runtime build Microsoft-16142590. The original 17.0.21.1 build has the same product version but build Microsoft-16059596, so the product-version string alone is not sufficient.
 
-**4. Remove the compromised eMudhra roots from BOTH JDKs**
+**4. Verify the new and rollback truststores**
 
-In October 2026 the private keys of eight eMudhra intermediate CA certificates were compromised (openjdk.org/emudhra; OpenJDK advisories 2026-10-21 and 2026-10-24, CVE-2026-114820, CVSS 9.1). A runtime that still trusts the roots those intermediates chain to can be made to trust forged certificates; for Keycloak the path that matters is outbound TLS, which in production includes the LDAPS connection to Active Directory. The 17.0.21.1 build does not fix this either — its release notes link only the 2026-11-17 advisory, which does not list CVE-2026-114820 and names no fix for JDK-8395690 — so the interim action from openjdk.org/emudhra applies: delete the affected roots by hand, backing up the keystore first. Do the old JDK as well as the new one: the rollback in step 7 runs on the old JDK, and a rollback must not roll back into trusting the compromised roots.
-
-Microsoft’s keytool names truststore entries by their full DN, not by the short aliases (emsignrootcag1 and so on) used in the advisory, so list the entries first and delete what is actually there. A 17.0.21.1 build has one entry (checked on the test server on 2026-11-18: 118 truststore entries, one of them the emSign G1 root):
+The 17.0.21.1-1 re-spin applies the eMudhra follow-up fix and Mozilla Network Security Services 3.134 root-store changes. Its truststore contains 109 entries and no eMudhra or emSign entry, so do not repeat the manual deletion required by the original 17.0.21.1 procedure:
 
 ```
-Copy-Item "C:\Program Files\Microsoft\jdk-${ver}\lib\security\cacerts" "C:\Program Files\Microsoft\jdk-${ver}\lib\security\cacerts.bak"
-& "C:\Program Files\Microsoft\jdk-${ver}\bin\keytool.exe" -list -cacerts -storepass changeit | Select-String emsign,emudhra
-& "C:\Program Files\Microsoft\jdk-${ver}\bin\keytool.exe" -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
+& "C:\Program Files\Microsoft\$newJdk\bin\keytool.exe" -list -cacerts -storepass changeit | Select-String 'keystore contains|emsign|emudhra|aaa_certificate_services'
 ```
 
-Then run the same list-and-delete against the old JDK (C:\Program Files\Microsoft\jdk-17.0.21.0.2). A JDK set up by the 2026-10-26 procedure already has a clean truststore, and the list prints nothing. An older JDK (for example C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot) can still hold four eMudhra (emSign) roots: the first two correspond to roots the advisory names (emsignrootcag1, emsigneccrootcag3); the other two, C1 and ECC C3, are not named by the advisory but are operated by the same company and are absent from Microsoft’s newer builds, so they are removed too:
+The command must print only “Your keystore contains 109 entries”. Compared with the original package, it removes emSign Root CA – G1, Firmaprofesional, Buypass Class 2 and Class 3, Certigna Root CA, DigiCert Trusted Root G4, Izenpe, and QuoVadis Root CA 1 G3 and 3 G3. These are public roots. If Active Directory LDAPS or another outbound Java TLS connection depends on one of them, correct that certificate chain before continuing; an enterprise certification authority is not affected.
 
-- cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in
-- cn=emsign_ecc_root_ca_-_g3,o=emudhra_technologies_limited,ou=emsign_pki,c=in
-- cn=emsign_root_ca_-_c1,o=emudhra_inc,ou=emsign_pki,c=us
-- cn=emsign_ecc_root_ca_-_c3,o=emudhra_inc,ou=emsign_pki,c=us
+Also check the old JDK, because the rollback in step 7 must not restore a compromised root. A JDK prepared by the earlier procedures has 117 entries and prints no matching root:
 
-Delete each with the same keytool -delete command, substituting the alias. changeit is the documented default password of the JDK cacerts keystore, not a site secret. A delete that reports “alias does not exist” is harmless — it means that build already dropped the root. A later JDK whose release notes name JDK-8395690 ships without these roots, and this step finds nothing to do. The advisory also names two roots that neither Microsoft build on the test server contains, checked by listing: emSign Root CA – G2 (emsignrootcag2) and Comodo’s AAA Certificate Services (comodoaaaca). If your JDK’s list shows either one (search the list for emsign and for aaa_certificate_services), delete it the same way.
+```
+& "$oldHome\bin\keytool.exe" -list -cacerts -storepass changeit | Select-String 'keystore contains|emsign|emudhra|aaa_certificate_services'
+```
+
+If the old JDK lists the emSign G1 entry, preserve its existing backup (or make one if none exists), delete that entry, and repeat the list command:
+
+```
+if (-not (Test-Path "$oldHome\lib\security\cacerts.bak")) { Copy-Item "$oldHome\lib\security\cacerts" "$oldHome\lib\security\cacerts.bak" }
+& "$oldHome\bin\keytool.exe" -delete -cacerts -storepass changeit -alias 'cn=emsign_root_ca_-_g1,o=emudhra_technologies_limited,ou=emsign_pki,c=in'
+```
+
+The repeated list must print no matching root. changeit is the documented default password of the JDK cacerts keystore, not a site secret. If a different affected entry appears, stop and resolve it before using that JDK as a rollback.
 
 **5. Re-point the runtime**
 
-JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.2\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then edit the env line with a plain string replacement — the old folder name first, the new one second (if step 1 showed a different old folder, use that name):
+JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.2\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then replace the old folder captured in step 1 with the distinct re-spin folder:
 
 ```
 Copy-Item C:\Services\keycloak-26.8.2\keycloak-svc.xml C:\Services\keycloak-26.8.2\keycloak-svc.xml.bak
 $xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
-$xml = $xml.Replace('jdk-17.0.21.0.2', 'jdk-17.0.21.1')
+$xml = $xml.Replace($oldJdk, $newJdk)
 Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.1', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', "C:\Program Files\Microsoft\$newJdk", 'Machine')
 ```
 
 **6. Restart and verify**
@@ -2001,7 +2010,7 @@ Then prove the re-point took effect — the one check that shows which JDK the s
 Get-CimInstance Win32_Process -Filter "name='java.exe'" | Select-Object -ExpandProperty ExecutablePath
 ```
 
-It must print C:\Program Files\Microsoft\jdk-17.0.21.1\bin\java.exe. Then verify the rest of the stack (all three must print 200):
+It must print C:\Program Files\Microsoft\jdk-17.0.21.1-1\bin\java.exe, and that executable must report Microsoft-16142590. Then verify the rest of the stack (all three must print 200):
 
 ```
 Get-Service MySQL84, Keycloak, STIGManager, Caddy, STIGManagerWatcher | Format-Table Name, Status
@@ -2022,14 +2031,14 @@ If Keycloak misbehaves on the new JDK, put the old one back — both JAVA_HOME p
 
 ```
 $xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
-$xml = $xml.Replace('jdk-17.0.21.1', 'jdk-17.0.21.0.2')
+$xml = $xml.Replace($newJdk, $oldJdk)
 Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
-[System.Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Program Files\Microsoft\jdk-17.0.21.0.2', 'Machine')
+[System.Environment]::SetEnvironmentVariable('JAVA_HOME', "C:\Program Files\Microsoft\$oldJdk", 'Machine')
 ```
 
 Confirm the ExecutablePath check names the old folder, and investigate. The old JDK folder is otherwise untouched, so this takes about a minute once the services are stopped.
 
-> **Note:** The whole round trip was run on the test server on 2026-11-18, from 17.0.21.0.2 to 17.0.21.1 and back and forward again: download 187.3 MB verified against the published SHA-256 (a07e270f86aec056d9c2acf981eb64a38e30814dacfadbc5f80f31c55d5a4427); the archive extracted as jdk-17.0.21.1+2 — the build number was +2, not +1, so the rename finds the folder by pattern rather than a hard-coded +1; the emSign G1 root was still present in the new build (118 truststore entries) and was deleted with a cacerts.bak kept beside it (117 entries after), while the old JDK's truststore was already clean from the 2026-10-26 procedure, so its list printed nothing; Keycloak started on the new JDK with OIDC discovery answering 200 within 15 seconds of Start-Service, all five services Running, the three curl checks 200, a service-account sign-in through the proxy working, and a browser sign-in over HTTP/2 loading 118 resources with no failed requests and no console errors. The rollback ran the step-7 commands and came up healthy on 17.0.21.0.2 — the java.exe path confirmed the old folder — and the forward direction was then re-applied with the same results. Each stop-and-start cycle took about a minute; stopping the three services took 15–35 s (Keycloak dominates). The zip installs no MSI entry, nothing appears in Programs and Features, and no Windows service definition changes — only Keycloak is restarted, and only the two JAVA_HOME references move. Set-Content -Encoding UTF8 rewrites the service XML with a BOM, which the WinSW wrapper reads without complaint — verified by the restarts in both directions. (The 2026-10-26 round trip from 17.0.20.101 to 17.0.21.0.2 was verified the same way.)
+> **Note:** The complete update, rollback and re-application were run on the test server on 2026-11-29, from the original 17.0.21.1 build to the 17.0.21.1-1 re-spin; direct transitions between 17.0.21.0.2 and the re-spin were also run. The 187,838,519-byte archive matched published SHA-256 364901796b376c427b4a0ff1caebc7ed37c0b055d6a1846b2e2258fc3b166683. Both archives extract as jdk-17.0.21.1+2, so the re-spin was renamed to jdk-17.0.21.1-1 and the original folder was preserved. The re-spin reported Microsoft-16142590 and had 109 truststore entries with no eMudhra or emSign entry. Keycloak started on every cycle with OIDC discovery answering 200 within 15 seconds, all five services Running, the three curl checks 200 and service-account sign-in working. Browser sign-in over HTTP/2 loaded 118 resources with no failed requests and no console errors or warnings on the re-spin and on the original-build rollback. A small Java HTTPS client on the re-spin also connected successfully to Microsoft Learn and GitHub. Each stop-and-start cycle took about a minute; stopping the three services took 15–35 seconds, mostly Keycloak. The ZIP installs no MSI entry and no Windows service definition changes; only the two JAVA_HOME references move. Set-Content -Encoding UTF8 rewrites the service XML with a byte order mark, which the WinSW wrapper read without errors in both directions.
 
 ## 17. Customize the Home Page (Optional)
 

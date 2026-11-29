@@ -29,7 +29,7 @@ $KeycloakVersion = '26.8.2'
 $StigmanVersion  = '1.6.19'
 
 # ---- Tool locations (defaults match the guide) -----------------
-$JdkHome  = 'C:\Program Files\Microsoft\jdk-17.0.21.1'
+$JdkHome  = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
 $MySqlBin = 'C:\Program Files\MySQL\MySQL Server 8.4\bin'
 
 # ---- Package paths (auto-derived; normally no need to edit) -----

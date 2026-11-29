@@ -19,8 +19,12 @@ if (Test-Path $javaExe) {
     # which [version] cannot hold, so sort on the parts zero-padded to a fixed
     # width - a plain string sort of the padded parts orders like a version.
     $newest = {
-        $m = [regex]::Match($_.Name, 'microsoft-jdk-(\d+(\.\d+){1,4})-windows-x64\.zip$')
-        if ($m.Success) { ($m.Groups[1].Value -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.' } else { '' }
+        $m = [regex]::Match($_.Name, 'microsoft-jdk-(?<version>\d+(\.\d+){1,4})(?:-(?<revision>\d+))?-windows-x64\.zip$')
+        if ($m.Success) {
+            $parts = ($m.Groups['version'].Value -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.'
+            $revision = if ($m.Groups['revision'].Success) { [int]$m.Groups['revision'].Value } else { 0 }
+            "$parts.$('{0:D8}' -f $revision)"
+        } else { '' }
     }
     $zip = Get-ChildItem (Join-Path $InstallersDir 'microsoft-jdk-*-windows-x64.zip') -ErrorAction SilentlyContinue | Sort-Object $newest -Descending | Select-Object -First 1
     if (-not $zip) { Fail "JDK zip not found in $InstallersDir (expected microsoft-jdk-*-windows-x64.zip, from learn.microsoft.com/java/openjdk/download)." }
@@ -38,27 +42,31 @@ if (Test-Path $javaExe) {
         Write-Warn2 "No $($zip.Name).sha256sum.txt staged; skipping hash verification."
     }
 
-    # The zip extracts to jdk-<version>+<build>. Install beside any existing
-    # JDKs and drop the '+build' suffix so $JdkHome contains no '+'.
+    # The zip extracts to jdk-<product>+<build>. A packaging re-spin can add
+    # a revision such as '-1' to $JdkHome while leaving the internal folder
+    # unchanged, so match the product part separately and preserve the full
+    # configured target name. Install beside any existing JDKs.
     $dest = Split-Path $JdkHome -Parent
     $ver = (Split-Path $JdkHome -Leaf) -replace '^jdk-', ''
+    $productVer = $ver -replace '-\d+$', ''
     Expand-Archive $zip.FullName -DestinationPath $dest
-    Get-ChildItem $dest -Directory -Filter "jdk-$ver*" |
-        Where-Object { $_.Name -ne "jdk-$ver" } |
-        ForEach-Object { Rename-Item $_.FullName "jdk-$ver" }
+    $extracted = Get-ChildItem $dest -Directory -Filter "jdk-$productVer+*" |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $extracted) { Fail "Extracted JDK folder not found in $dest." }
+    Rename-Item $extracted.FullName "jdk-$ver"
     if (-not (Test-Path $javaExe)) {
         Fail "JDK not found at $JdkHome after install. Update `$JdkHome in stigman-config.ps1 to match the installed path."
     }
 }
 
-Write-Step "Removing compromised eMudhra root certificates (openjdk.org/emudhra)"
+Write-Step "Checking truststore for compromised eMudhra roots"
 # The private keys of eight eMudhra intermediate CA certificates were
 # compromised (OpenJDK advisories 2026-10-21 / 2026-10-24, CVE-2026-114820).
-# Microsoft builds do not fix this yet, so the interim action from
-# openjdk.org/emudhra applies: delete the affected roots by hand, with a
-# backup kept beside the keystore. Microsoft's keytool names entries by their
-# full DN, not by the short aliases used in the advisory, so find them by
-# content and delete each one found.
+# The 17.0.21.1-1 re-spin applies the follow-up fix and contains no eMudhra or
+# emSign entry. Keep this check for an older staged archive: back up the
+# keystore and remove any affected entry that is still present. Microsoft's
+# keytool names entries by their full DN, not by the short aliases used in the
+# advisory, so find them by content and delete each one found.
 $keystore = Join-Path $JdkHome 'lib\security\cacerts'
 $keytool = Join-Path $JdkHome 'bin\keytool.exe'
 if (-not (Test-Path $keystore)) { Fail "cacerts not found at $keystore." }

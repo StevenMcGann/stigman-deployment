@@ -1,5 +1,11 @@
 # Update: Microsoft OpenJDK 17.0.21.0.2 to 17.0.21.1, with the compromised eMudhra root removed again
 
+**Superseded on 2026-11-29.** Microsoft re-issued this release as the
+17.0.21.1-1 security re-spin with a corrected truststore. Use
+`STIG-Manager-Update-2026-11-29-Jdk.md` instead of this record. The re-spin
+record supports a direct update from either 17.0.21.0.2 or the original
+17.0.21.1 build and includes its tested rollback.
+
 Tested on a test server on 2026-11-18, including the rollback.
 
 ## Summary
