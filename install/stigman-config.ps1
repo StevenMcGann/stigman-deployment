@@ -26,7 +26,7 @@ $ServicesDir   = 'C:\Services'     # install root for all components
 
 # ---- Versions (match the files you downloaded in Section 1) -----
 $KeycloakVersion = '26.8.2'
-$StigmanVersion  = '1.6.19'
+$StigmanVersion  = '1.6.20'
 
 # ---- Tool locations (defaults match the guide) -----------------
 $JdkHome  = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
