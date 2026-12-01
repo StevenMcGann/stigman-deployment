@@ -183,10 +183,23 @@ nested folder, adjust the `Copy-Item` source to its actual executable path.
 
 ```powershell
 Start-Service STIGManager
+$ready = $false
+for ($i = 0; $i -lt 60; $i++) {
+    try {
+        $v = (Invoke-RestMethod -Uri 'http://localhost:54000/api/op/definition' -TimeoutSec 2).info.version
+        if ($v -eq '1.6.20') { $ready = $true; break }
+    } catch {}
+    Start-Sleep -Seconds 1
+}
+if (-not $ready) { Write-Warning 'STIG Manager did not report version 1.6.20 within 60 seconds' }
+$v
 Get-Content C:\Services\stig-manager\stig-manager-svc.out.log -Tail 40
 ```
 
-Expected result: the new start names version 1.6.20, logs
+The loop waits until the API answers, which took about two seconds on the test
+server; reading the log before then can show only part of the new start.
+
+Expected result: `$v` prints `1.6.20`. In the log, the new start names version 1.6.20, logs
 `MySQL schema is up to date`, and reaches `currentState: available` with both
 `db: true` and `oidc: true`. If it does not reach that state, use "Roll back"
 below.
