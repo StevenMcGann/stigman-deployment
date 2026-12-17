@@ -1577,7 +1577,7 @@ This creates C:\Services\keycloak-\<newver>\.
 
 **3. Migrate configuration into the new folder**
 
-Copy the whole conf folder and the WinSW service wrapper from the old folder. conf holds keycloak.conf and also subfolders such as truststores (the certificates LDAPS federation relies on), which a copy of keycloak.conf alone would silently leave behind. The service XML uses %BASE%, so it works unchanged in the new location. If you added any custom providers or themes, copy those subfolders too.
+Copy the whole conf folder and the WinSW service wrapper from the old folder. conf holds keycloak.conf and also subfolders such as truststores (the certificates LDAPS federation relies on), which a copy of keycloak.conf alone would silently leave behind. The service XML uses %BASE%, so it works unchanged in the new location. If your own service wrapper runs an extra graceful-stop helper — a stop command that signals java to exit cleanly rather than killing it — copy that file too; see the note at the end of this step for why a missing one hangs every stop.
 
 ```
 $old = 'C:\Services\keycloak-<oldver>'; $new = 'C:\Services\keycloak-<newver>'
@@ -1653,6 +1653,8 @@ $env:MYSQL_PWD = $null
 > **Note:** Keycloak 26.8.0 changes one behaviour that applies from this version forward: brute-force lockout data is now stored in the keycloak database by default instead of in server memory, and the previous in-memory behaviour is only available through the deprecated login-failures:v1 feature switch. The practical difference is that a temporarily locked-out user stays locked out after a Keycloak restart; before 26.8.0 the lockouts were kept in memory and a restart cleared them. The imported realm (stigman-realm.json) has brute-force protection enabled, so failed logins do lock users out. No step in this procedure changes, and the step-1 dump of the keycloak schema already covers the new table. If in-memory behaviour is specifically required, set features=login-failures:v1 in keycloak.conf and rebuild; the switch is deprecated.
 
 > **Note:** The rollback above — re-pointing the service only — was run on the test server on 2026-11-06 with 26.8.2, a release that made no database schema change: the service was pointed back at C:\Services\keycloak-26.8.1, Keycloak 26.8.1 answered OIDC discovery about 15 seconds after Start-Service, the stack was healthy, and the database backup from step 1 was not needed. The old version logged the “Possibly incorrect state of migration” warning shown above and started normally. 26.8.2 was then applied again, and the stack was healthy on it.
+
+> **Note:** Some servers carry an extra graceful-stop helper next to the service wrapper: a stopexecutable/stoparguments wiring in keycloak-svc.xml that runs a small script at stop time and sends Ctrl+C to the owned JVM, so it exits cleanly instead of being killed outright. That helper is not shipped with this guide; if you replicate such a setup on your own server, keep the matching Stop-Keycloak.ps1 file present beside each version folder's service wrapper (step 3) — otherwise every stop hangs: WinSW waits for a stop process that has already exited immediately and retries nothing, leaving java running indefinitely until something else kills it (which takes STIG Manager and the Watcher down with it until they are restarted). The shipped template never carries this wiring, so servers built from this document alone get neither helper nor hang.
 
 ### Step 16.10: Updating Caddy
 
