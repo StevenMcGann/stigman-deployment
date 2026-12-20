@@ -4,7 +4,7 @@
 
 *Step-by-Step Deployment and Hardening Instructions*  
 
-*Version 1.6.21  —  December 2026*  
+*Version 1.6.22  —  December 2026*  
 
 ## Table of Contents
 
@@ -109,15 +109,17 @@ Download all of the following before starting the installation:
 |----|----|----|----|
 | MySQL Community Server | 8.4.13 (MSI) | dev.mysql.com/downloads/mysql | Database backend (STIG Manager 1.6.17 and later needs 8.4.0 or later) |
 | Microsoft OpenJDK | 17.0.21.1-1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
-| Keycloak | 26.8.2 (ZIP) | keycloak.org/downloads | Identity/auth provider (OIDC) |
-| STIG Manager | 1.6.21 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
+| Keycloak | 26.8.3 (ZIP) | github.com/keycloak/keycloak/releases | Identity/auth provider (OIDC) |
+| STIG Manager | 1.6.22 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
 | STIG Manager Watcher | 1.6.9 (ZIP) | github.com/NUWCDIVNPT/stigman-watcher | Automated file import (optional, Section 10) |
 | Caddy Server | 2.11.9 (ZIP) | github.com/caddyserver/caddy/releases | Reverse proxy with auto-TLS |
 | WinSW | 2.12.0 (EXE) | github.com/winsw/winsw/releases | Windows service wrapper |
 
 > **Note:** The versions listed are the baseline this guide was written and validated against. Newer patch releases generally work, but follow Section 16 (Applying Updates) when moving to a newer version.
 
-> **Note:** STIG Manager 1.6.21 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.21.zip, 74,325,654 bytes. The copy downloaded on 2026-12-12 had SHA-256 C19884F58F5385BC7C72D00E833193489A52196C38698E27FBE3642541C86DCB, which is the digest GitHub shows beside the file. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-12-12-STIGManager.md describes the clientV2 grid improvements, the CUI markings added to exports, and the sign-in and concurrency fixes.
+> **Note:** STIG Manager 1.6.22 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.22.zip, 74,326,620 bytes. The copy downloaded on 2026-12-20 had SHA-256 B525E7F8EFFC940DE0858A3E5DC401EDCE4E08FD32994F3EB27BD56C947FFF81, which is the digest GitHub shows beside the file. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-12-20-STIGManager.md describes the critical security fix that removes jsonpath-plus (GET /op/definition?jsonpath= now accepts only dotted paths), the index rebuild migration on the review table, and the concurrency and performance fixes.
+
+> **Note:** Keycloak 26.8.3 is the version this guide installs. Its release page publishes keycloak-26.8.3.zip (174,063,773 bytes; SHA-256 288125E5BCB833CD4FEE47DEEEE4A01EDE0D5100D2A024CD50F0955DF077B726 — the digest computed on the copy downloaded on 2026-12-17, to be checked against the release page before applying). The update record deliverables\STIG-Manager-Update-2026-12-17-Keycloak.md describes this security release in full: fixes across authentication, the Admin REST API and session handling; no configuration change required; realm migration lines on first start only (MIGRATION_MODEL gained one row for 26.8.3 while DATABASECHANGELOG was unchanged); keep the database backup until you have verified the update.
 
 > **Note:** STIG Manager 1.6.19 and later serve a preview of the new web client at /client-v2/ beside the legacy client at /. Both use the same API and the same data, and the legacy client remains the default. The preview is offered for user feedback; users may be invited to try it, but nothing in the deployment depends on it. The standard realm import in this guide registers the wildcard callback https://\<server-address>/\*, which already covers the new client, so no Keycloak change is needed for it. A deployment whose Valid redirect URIs list exact paths must add \<server-address>/client-v2/ and \<server-address>/client-v2/reauth.html before anyone can sign in to the preview.
 
@@ -146,8 +148,8 @@ Copy the following files into C:\Installers:
 - mysql-8.4.13-winx64.msi
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt
-- keycloak-26.8.2.zip
-- stig-manager-win-1.6.21.zip
+- keycloak-26.8.3.zip
+- stig-manager-win-1.6.22.zip
 - stigman-watcher-win-1.6.9.zip (optional, Section 10)
 - caddy_2.11.9_windows_amd64.zip (contains caddy.exe; Step 6.1 extracts it)
 - WinSW-x64.exe
@@ -175,7 +177,7 @@ After installation, the directory structure will be:
 
 ```
 C:\Services\
-  keycloak-26.8.2\     Keycloak identity provider
+  keycloak-26.8.3\     Keycloak identity provider
   stig-manager\        STIG Manager application
   stigman-watcher\     STIG Manager Watcher (optional)
   caddy\               Caddy reverse proxy
@@ -368,10 +370,10 @@ Extract the Keycloak ZIP to C:\Services:
 
 ```
 cd C:\Installers
-Expand-Archive keycloak-26.8.2.zip -DestinationPath C:\Services
+Expand-Archive keycloak-26.8.3.zip -DestinationPath C:\Services
 ```
 
-This creates C:\Services\keycloak-26.8.2\
+This creates C:\Services\keycloak-26.8.3\
 
 ### Step 4.2: Configure Keycloak
 
@@ -380,10 +382,10 @@ You can either copy the pre-built `keycloak.conf` from the deliverables\service-
 **Option A:** Copy from deliverables (recommended):
 
 ```
-Copy-Item C:\Installers\keycloak.conf C:\Services\keycloak-26.8.2\conf\keycloak.conf
+Copy-Item C:\Installers\keycloak.conf C:\Services\keycloak-26.8.3\conf\keycloak.conf
 ```
 
-**Option B:** Create manually. Edit C:\Services\keycloak-26.8.2\conf\keycloak.conf:
+**Option B:** Create manually. Edit C:\Services\keycloak-26.8.3\conf\keycloak.conf:
 
 ```
 # Database
@@ -424,7 +426,7 @@ $env:KC_BOOTSTRAP_ADMIN_PASSWORD = 'Admin_KC_2026!'
 2. Run the bootstrap-admin command:
 
 ```
-cd C:\Services\keycloak-26.8.2
+cd C:\Services\keycloak-26.8.3
 .\bin\kc.bat bootstrap-admin user --username admin --password:env KC_BOOTSTRAP_ADMIN_PASSWORD
 ```
 
@@ -439,7 +441,7 @@ The realm import creates the STIG Manager OIDC client, required scopes, protocol
 1. Start Keycloak in development mode:
 
 ```
-cd C:\Services\keycloak-26.8.2
+cd C:\Services\keycloak-26.8.3
 .\bin\kc.bat start-dev
 ```
 
@@ -500,7 +502,7 @@ Create the directory and extract:
 ```
 New-Item -ItemType Directory -Path C:\Services\stig-manager -Force
 cd C:\Installers
-Expand-Archive stig-manager-win-1.6.21.zip -DestinationPath C:\Services\stig-manager
+Expand-Archive stig-manager-win-1.6.22.zip -DestinationPath C:\Services\stig-manager
 ```
 
 Verify the executable was extracted:
@@ -509,7 +511,7 @@ Verify the executable was extracted:
 Test-Path C:\Services\stig-manager\stig-manager-win.exe
 ```
 
-> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.21\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
+> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.22\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
 
 ### Step 5.2: Set Up WinSW Service Wrapper
 
@@ -524,7 +526,7 @@ Copy-Item C:\Installers\WinSW-x64.exe C:\Services\stig-manager\stig-manager-svc.
 2. Copy WinSW for Keycloak:
 
 ```
-Copy-Item C:\Installers\WinSW-x64.exe C:\Services\keycloak-26.8.2\keycloak-svc.exe
+Copy-Item C:\Installers\WinSW-x64.exe C:\Services\keycloak-26.8.3\keycloak-svc.exe
 ```
 
 > **Note:** WinSW requires the .exe and .xml files to share the same base name in the same directory. For example, stig-manager-svc.exe looks for stig-manager-svc.xml.
@@ -662,7 +664,7 @@ Before registering Keycloak as a service, it must be built for production mode. 
 
 ```
 $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.1-1'
-cd C:\Services\keycloak-26.8.2
+cd C:\Services\keycloak-26.8.3
 .\bin\kc.bat build
 ```
 
@@ -672,7 +674,7 @@ Wait for the build to complete. The last message is “Server configuration upda
 
 ### Step 7.2: Create the Keycloak Service Configuration
 
-Copy `keycloak-svc.xml` from deliverables\service-configs, or create it manually at C:\Services\keycloak-26.8.2\keycloak-svc.xml:
+Copy `keycloak-svc.xml` from deliverables\service-configs, or create it manually at C:\Services\keycloak-26.8.3\keycloak-svc.xml:
 
 ```
 <service>
@@ -707,7 +709,7 @@ sc.exe description Caddy 'Caddy reverse proxy for STIG Manager'
 **Keycloak (identity provider):**
 
 ```
-cd C:\Services\keycloak-26.8.2
+cd C:\Services\keycloak-26.8.3
 .\keycloak-svc.exe install
 ```
 
@@ -771,7 +773,7 @@ $api = Invoke-RestMethod -Uri 'http://localhost:54000/api/op/definition'
 Write-Host "STIG Manager version: $($api.info.version)"
 ```
 
-You should see: STIG Manager version: 1.6.21
+You should see: STIG Manager version: 1.6.22
 
 Also verify Keycloak is serving the STIG Manager realm:
 
@@ -839,7 +841,7 @@ To make it permanent, rerun the SetEnvironmentVariable command from Section 3.
 Check the WinSW log for errors:
 
 ```
-Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.err.log -Tail 30
+Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.err.log -Tail 30
 ```
 
 Common causes:
@@ -1127,7 +1129,7 @@ stigman.yourdomain.mil, localhost {
 
 **keycloak.conf — The hostname setting**
 
-Path: C:\Services\keycloak-26.8.2\conf\keycloak.conf
+Path: C:\Services\keycloak-26.8.3\conf\keycloak.conf
 
 ```
 hostname=https://stigman.yourdomain.mil
@@ -1160,7 +1162,7 @@ The script updates all three files, rebuilds Keycloak (required when hostname ch
 Keycloak must be rebuilt any time keycloak.conf changes. The configure-hostname.cmd script does this automatically. If you change the hostname manually, run:
 
 ```
-cd C:\Services\keycloak-26.8.2
+cd C:\Services\keycloak-26.8.3
 .\bin\kc.bat build
 ```
 
@@ -1385,14 +1387,14 @@ Write-Host "Backup written to $dump"
 First check that the release page publishes the Windows archive. A release can be announced before its files are attached: the Assets section of the release page then lists only “Source code (zip)” and “Source code (tar.gz)”, and the download address below returns 404. This command asks for the archive itself and prints the HTTP status:
 
 ```
-$ver = '1.6.21'
+$ver = '1.6.22'
 $url = "https://github.com/NUWCDIVNPT/stig-manager/releases/download/$ver/stig-manager-win-$ver.zip"
 curl.exe -sIL -o NUL -w "%{http_code}`n" $url
 ```
 
-> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet.   Wait and run the command again later; do not install a different file and do not build the application       yourself. For 1.6.21 the command printed 200 on 2026-12-12, published on 2026-12-11.
+> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet.   Wait and run the command again later; do not install a different file and do not build the application       yourself. For 1.6.22 the command printed 200 on 2026-12-20, published on 2026-12-20.
 
-When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.21):
+When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.22):
 
 ```
 Invoke-WebRequest -Uri $url -OutFile "C:\Installers\stig-manager-win-$ver.zip"
@@ -1460,7 +1462,7 @@ In the log, confirm these signals in order (press Ctrl+C to stop following). Whe
 "type":"state-changed" ... "currentState":"available" ... "db":true,"oidc":true
 ```
 
-> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”. STIG Manager 1.6.19, 1.6.20 and 1.6.21 run no migration, so they log “MySQL schema is up to date” instead.
+> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”. STIG Manager 1.6.19, 1.6.20 and 1.6.21 run no migration, so they log “MySQL schema is up to date” instead. STIG Manager 1.6.22 runs one migration, 0051 — it rebuilds the index idx_asset_vcd on the review table; expect a start line and a finish line for 0051, then “All migrations performed successfully”.
 
 If there is no migration in the release, you will instead see “MySQL schema is up to date” followed by the state-changed line. Either way, the final state must be available with both db and oidc true.
 
@@ -1543,9 +1545,9 @@ $env:MYSQL_PWD = $null
 
 Keycloak updates differently from STIG Manager. STIG Manager is a single binary you swap in place; Keycloak is a full distribution installed into a version-named folder (C:\Services\keycloak-\<version>). The supported approach is to install the new version into a new folder, migrate your configuration into it, rebuild, and re-point the Windows service. Keeping the old folder gives you an instant rollback path.
 
-> **Important:** Use this same install-fresh-and-re-point pattern for any component that lives in a version-named folder. Releases within the same major series (for example 26.8.1 to 26.8.2, or 26.7.4 to 26.8.0) carry no realm export/import work — Keycloak migrates its own internal schema automatically on first start.
+> **Important:** Use this same install-fresh-and-re-point pattern for any component that lives in a version-named folder. Releases within the same major series (for example 26.8.2 to 26.8.3, or 26.7.4 to 26.8.0) carry no realm export/import work — Keycloak migrates its own internal schema automatically on first start.
 
-Keycloak 26.8.2 is a security release that fixes 33 vulnerabilities, including a stored cross-site scripting fault on the sign-in page and a session-takeover fault in the logout path. Two of its changes apply to every deployment. The Admin REST API now checks the audience of the access token: Keycloak creates a built-in client scope named kc-admin-api in every realm and adds it as a default scope to the built-in admin-cli and security-admin-console clients, so the admin token used in Section 4.4 and by the scripts in the install folder continues to work, while a token from any other client is refused with HTTP 401 unless that client has the same scope. Creating, changing or removing a protocol mapper on a client now needs permission to manage the realm rather than only permission to manage clients; a realm administrator can allow particular mapper types in the realm settings. Keycloak 26.8.2 changed no table and added no database changeset, so the rollback in this step needs no database restore.
+Keycloak 26.8.3 is a security release (released 2026-12-15) that fixes several faults across authentication, the Admin REST API and session handling — including an incomplete fix for the PAR single-use bypass via /login-actions/restart, required actions VERIFY_PROFILE and TERMS_AND_CONDITIONS being bypassed via a crafted kc_action, forced ACR requirements silently bypassed when a browser flow re-evaluates an already active session with no interactive step, the Essential ACR requirement bypass, and several other items. It requires no configuration changes; Keycloak migrates its own internal schema automatically on first start (only realm migration lines are logged — MIGRATION_MODEL gained one row for 26.8.3 while DATABASECHANGELOG was unchanged), so keep the step-1 database backup until you have verified the update rather than relying only on re-pointing the service. As in earlier releases this line of guide covers, the audience check and realm-admin permission needed to change protocol mappers remain in effect: a token from any client other than the built-in admin-cli is refused with HTTP 401 unless that client carries the same scope. The update record deliverables\STIG-Manager-Update-2026-12-17-Keycloak.md describes this release in full, including what was not verified.
 
 **1. Review the release notes and back up**
 
@@ -1562,7 +1564,7 @@ $env:MYSQL_PWD = $null
 **2. Download and extract the new version**
 
 ```
-$ver = '26.8.2'
+$ver = '26.8.3'
 Invoke-WebRequest -Uri "https://github.com/keycloak/keycloak/releases/download/$ver/keycloak-$ver.zip" -OutFile "C:\Installers\keycloak-$ver.zip"
 (Get-FileHash "C:\Installers\keycloak-$ver.zip" -Algorithm SHA256).Hash
 ```
@@ -1622,7 +1624,7 @@ Start-Service STIGManager
 Start-Service STIGManagerWatcher
 ```
 
-Confirm a clean start in the Keycloak log. Look for “Keycloak \<newver> ... started” and “Profile prod activated”. Some version bumps also log realm migration lines; 26.8.2 logs “migrated realm stigman to 26.8.2” and “migrated realm master to 26.8.2” on its first start and no migration lines on later starts, because the database has already been migrated:
+Confirm a clean start in the Keycloak log. Look for “Keycloak \<newver> ... started” and “Profile prod activated”. Some version bumps also log realm migration lines; 26.8.3 logs “migrated realm stigman to 26.8.3” and “migrated realm master to 26.8.3” on its first start and no migration lines on later starts, because the database has already been migrated:
 
 ```
 Get-Content C:\Services\keycloak-<newver>\keycloak-svc.out.log -Tail 15
@@ -1653,6 +1655,8 @@ $env:MYSQL_PWD = $null
 > **Note:** Keycloak 26.8.0 changes one behaviour that applies from this version forward: brute-force lockout data is now stored in the keycloak database by default instead of in server memory, and the previous in-memory behaviour is only available through the deprecated login-failures:v1 feature switch. The practical difference is that a temporarily locked-out user stays locked out after a Keycloak restart; before 26.8.0 the lockouts were kept in memory and a restart cleared them. The imported realm (stigman-realm.json) has brute-force protection enabled, so failed logins do lock users out. No step in this procedure changes, and the step-1 dump of the keycloak schema already covers the new table. If in-memory behaviour is specifically required, set features=login-failures:v1 in keycloak.conf and rebuild; the switch is deprecated.
 
 > **Note:** The rollback above — re-pointing the service only — was run on the test server on 2026-11-06 with 26.8.2, a release that made no database schema change: the service was pointed back at C:\Services\keycloak-26.8.1, Keycloak 26.8.1 answered OIDC discovery about 15 seconds after Start-Service, the stack was healthy, and the database backup from step 1 was not needed. The old version logged the “Possibly incorrect state of migration” warning shown above and started normally. 26.8.2 was then applied again, and the stack was healthy on it.
+
+> **Note:** The rollback above — re-pointing the service only — was run on the test server from 26.8.3 back to 26.8.2 and then returned to 26.8.3 on 2026-12-17: Keycloak stopped cleanly, sc.exe config binPath pointed at the old folder with BINARY_PATH_NAME verified, the stack came up healthy (one expected “Possibly incorrect state of migration” warning, then a normal start), and returning to 26.8.3 worked in the same flow — discovery answered 200 after about 9 seconds and full health check passed on both legs. The step-1 backup was kept throughout rather than discarded, because this release added one MIGRATION_MODEL row; see deliverables\STIG-Manager-Update-2026-12-17-Keycloak.md for the results in detail.
 
 > **Note:** Some servers carry an extra graceful-stop helper next to the service wrapper: a stopexecutable/stoparguments wiring in keycloak-svc.xml that runs a small script at stop time and sends Ctrl+C to the owned JVM, so it exits cleanly instead of being killed outright. That helper is not shipped with this guide; if you replicate such a setup on your own server, keep the matching Stop-Keycloak.ps1 file present beside each version folder's service wrapper (step 3) — otherwise every stop hangs: WinSW waits for a stop process that has already exited immediately and retries nothing, leaving java running indefinitely until something else kills it (which takes STIG Manager and the Watcher down with it until they are restarted). The shipped template never carries this wiring, so servers built from this document alone get neither helper nor hang.
 
@@ -1916,7 +1920,7 @@ Keycloak is the only component that runs on Java, so a JDK update touches exactl
 The Keycloak service reads its JDK from the env line in keycloak-svc.xml — that file is the source of truth, not the machine-wide JAVA_HOME. Run all of these steps in one elevated PowerShell window, because later steps use the variables set here. Confirm what both JAVA_HOME values say before changing anything:
 
 ```
-$svc = [xml](Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw)
+$svc = [xml](Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.xml -Raw)
 $oldHome = ($svc.service.env | Where-Object { $_.name -eq 'JAVA_HOME' }).value
 $oldJdk = Split-Path $oldHome -Leaf
 $oldHome
@@ -1990,13 +1994,13 @@ The repeated list must print no matching root. changeit is the documented defaul
 
 **5. Re-point the runtime**
 
-JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.2\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then replace the old folder captured in step 1 with the distinct re-spin folder:
+JAVA_HOME lives in two places and both must move: the env line in C:\Services\keycloak-26.8.3\keycloak-svc.xml (what the Keycloak service actually runs on) and the machine-wide variable (what a command-line kc.bat build picks up). Back up the service XML, then replace the old folder captured in step 1 with the distinct re-spin folder:
 
 ```
-Copy-Item C:\Services\keycloak-26.8.2\keycloak-svc.xml C:\Services\keycloak-26.8.2\keycloak-svc.xml.bak
-$xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
+Copy-Item C:\Services\keycloak-26.8.3\keycloak-svc.xml C:\Services\keycloak-26.8.3\keycloak-svc.xml.bak
+$xml = Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.xml -Raw
 $xml = $xml.Replace($oldJdk, $newJdk)
-Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
+Set-Content C:\Services\keycloak-26.8.3\keycloak-svc.xml -Value $xml -Encoding UTF8
 [System.Environment]::SetEnvironmentVariable('JAVA_HOME', "C:\Program Files\Microsoft\$newJdk", 'Machine')
 ```
 
@@ -2030,7 +2034,7 @@ curl.exe -sk -o NUL -w "%{http_code}" https://localhost/realms/stigman/.well-kno
 Log in through the browser at https://YOUR_SERVER_IP/ and open a collection — this exercises the identity path a person uses, which the curl checks do not. Finally check the Keycloak log for a clean start (the “Installed features” line near the end, and no new ERROR lines):
 
 ```
-Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.out.log -Tail 15
+Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.out.log -Tail 15
 ```
 
 **7. Rollback**
@@ -2038,9 +2042,9 @@ Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.out.log -Tail 15
 If Keycloak misbehaves on the new JDK, put the old one back — both JAVA_HOME places, then the same restart as step 6:
 
 ```
-$xml = Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Raw
+$xml = Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.xml -Raw
 $xml = $xml.Replace($newJdk, $oldJdk)
-Set-Content C:\Services\keycloak-26.8.2\keycloak-svc.xml -Value $xml -Encoding UTF8
+Set-Content C:\Services\keycloak-26.8.3\keycloak-svc.xml -Value $xml -Encoding UTF8
 [System.Environment]::SetEnvironmentVariable('JAVA_HOME', "C:\Program Files\Microsoft\$oldJdk", 'Machine')
 ```
 
@@ -2167,7 +2171,7 @@ Get-Content C:\Services\stig-manager\stig-manager-svc.out.log -Tail 50
 **View Keycloak logs:**
 
 ```
-Get-Content C:\Services\keycloak-26.8.2\keycloak-svc.out.log -Tail 50
+Get-Content C:\Services\keycloak-26.8.3\keycloak-svc.out.log -Tail 50
 ```
 
 **View Caddy logs (if Caddy fails to start):**
