@@ -109,7 +109,7 @@ Download all of the following before starting the installation:
 |----|----|----|----|
 | MySQL Community Server | 8.4.13 (MSI) | dev.mysql.com/downloads/mysql | Database backend (STIG Manager 1.6.17 and later needs 8.4.0 or later) |
 | Microsoft OpenJDK | 17.0.21.1-1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
-| Keycloak | 26.8.3 (ZIP) | github.com/keycloak/keycloak/releases | Identity/auth provider (OIDC) |
+| Keycloak | 26.8.4 (ZIP) | github.com/keycloak/keycloak/releases | Identity/auth provider (OIDC) |
 | STIG Manager | 1.6.22 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
 | STIG Manager Watcher | 1.6.9 (ZIP) | github.com/NUWCDIVNPT/stigman-watcher | Automated file import (optional, Section 10) |
 | Caddy Server | 2.11.9 (ZIP) | github.com/caddyserver/caddy/releases | Reverse proxy with auto-TLS |
@@ -119,7 +119,7 @@ Download all of the following before starting the installation:
 
 > **Note:** STIG Manager 1.6.22 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.22.zip, 74,326,620 bytes. The copy downloaded on 2026-12-20 had SHA-256 B525E7F8EFFC940DE0858A3E5DC401EDCE4E08FD32994F3EB27BD56C947FFF81, which is the digest GitHub shows beside the file. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-12-20-STIGManager.md describes the critical security fix that removes jsonpath-plus (GET /op/definition?jsonpath= now accepts only dotted paths), the index rebuild migration on the review table, and the concurrency and performance fixes.
 
-> **Note:** Keycloak 26.8.3 is the version this guide installs. Its release page publishes keycloak-26.8.3.zip (174,063,773 bytes; SHA-256 288125E5BCB833CD4FEE47DEEEE4A01EDE0D5100D2A024CD50F0955DF077B726 — the digest computed on the copy downloaded on 2026-12-17, to be checked against the release page before applying). The update record deliverables\STIG-Manager-Update-2026-12-17-Keycloak.md describes this security release in full: fixes across authentication, the Admin REST API and session handling; no configuration change required; realm migration lines on first start only (MIGRATION_MODEL gained one row for 26.8.3 while DATABASECHANGELOG was unchanged); keep the database backup until you have verified the update.
+> **Note:** Keycloak 26.8.4 is the version this guide installs. Its release page publishes keycloak-26.8.4.zip (174,090,487 bytes; SHA-256 4E9AAD1A4BEED29335F2B4E0880CBF63409C9E87EC99AE2DE89A44870E88B1D0 — the digest computed on the copy downloaded on 2026-12-21, to be checked against the release page before applying). The update record deliverables\STIG-Manager-Update-2026-12-21-Keycloak.md describes this security release in full: fixes across authentication, the Admin REST API, UMA and authorization services; no configuration change required; Keycloak migrates its own internal schema automatically on first start (one DATABASECHANGELOG row applied from a queued 26.8.0 change — CLUSTER_EVENT.EVENT_DATA to longblob NOT NULL — plus one MIGRATION_MODEL row; table count unchanged at 101); keep the step-1 database backup until you have verified the update.
 
 > **Note:** STIG Manager 1.6.19 and later serve a preview of the new web client at /client-v2/ beside the legacy client at /. Both use the same API and the same data, and the legacy client remains the default. The preview is offered for user feedback; users may be invited to try it, but nothing in the deployment depends on it. The standard realm import in this guide registers the wildcard callback https://\<server-address>/\*, which already covers the new client, so no Keycloak change is needed for it. A deployment whose Valid redirect URIs list exact paths must add \<server-address>/client-v2/ and \<server-address>/client-v2/reauth.html before anyone can sign in to the preview.
 
@@ -148,7 +148,7 @@ Copy the following files into C:\Installers:
 - mysql-8.4.13-winx64.msi
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt
-- keycloak-26.8.3.zip
+- keycloak-26.8.4.zip
 - stig-manager-win-1.6.22.zip
 - stigman-watcher-win-1.6.9.zip (optional, Section 10)
 - caddy_2.11.9_windows_amd64.zip (contains caddy.exe; Step 6.1 extracts it)
@@ -177,7 +177,7 @@ After installation, the directory structure will be:
 
 ```
 C:\Services\
-  keycloak-26.8.3\     Keycloak identity provider
+  keycloak-26.8.4\     Keycloak identity provider
   stig-manager\        STIG Manager application
   stigman-watcher\     STIG Manager Watcher (optional)
   caddy\               Caddy reverse proxy
@@ -1659,6 +1659,8 @@ $env:MYSQL_PWD = $null
 > **Note:** The rollback above — re-pointing the service only — was run on the test server from 26.8.3 back to 26.8.2 and then returned to 26.8.3 on 2026-12-17: Keycloak stopped cleanly, sc.exe config binPath pointed at the old folder with BINARY_PATH_NAME verified, the stack came up healthy (one expected “Possibly incorrect state of migration” warning, then a normal start), and returning to 26.8.3 worked in the same flow — discovery answered 200 after about 9 seconds and full health check passed on both legs. The step-1 backup was kept throughout rather than discarded, because this release added one MIGRATION_MODEL row; see deliverables\STIG-Manager-Update-2026-12-17-Keycloak.md for the results in detail.
 
 > **Note:** Some servers carry an extra graceful-stop helper next to the service wrapper: a stopexecutable/stoparguments wiring in keycloak-svc.xml that runs a small script at stop time and sends Ctrl+C to the owned JVM, so it exits cleanly instead of being killed outright. That helper is not shipped with this guide; if you replicate such a setup on your own server, keep the matching Stop-Keycloak.ps1 file present beside each version folder's service wrapper (step 3) — otherwise every stop hangs: WinSW waits for a stop process that has already exited immediately and retries nothing, leaving java running indefinitely until something else kills it (which takes STIG Manager and the Watcher down with it until they are restarted). The shipped template never carries this wiring, so servers built from this document alone get neither helper nor hang.
+
+> **Note:** Stop-Keycloak.ps1 is version-specific: it hard-codes its own folder in three places (the base path it resolves from, the service PathName it checks, and the parent kc.bat command line it matches). Copying it from the old version folder into a new one leaves those three places pointing at the old folder, and stops then hang with java left running — the helper reports a startup mismatch instead of stopping the JVM. Before trusting the helper in a new version folder, replace all three hard-codes with the new folder name (the 2026-12-21 Keycloak 26.8.4 update found this on the test server). A hung stop is not a normal procedure and is not part of this guide's steps. If a stop hangs after the helper is fixed, treat it as an emergency: stop the dependents, end the java process tree as a one-off stop-and-recover measure (this is not a guided step), then fix the helper and re-verify the stop. The helper above is the fix, not the kill. The helper is wired to the service as its stop process and runs under WinSW only — it is not a command to run directly from a console.
 
 ### Step 16.10: Updating Caddy
 
