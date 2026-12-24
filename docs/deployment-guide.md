@@ -4,7 +4,7 @@
 
 *Step-by-Step Deployment and Hardening Instructions*  
 
-*Version 1.6.22  —  December 2026*  
+*Version 1.6.24  —  December 2026*  
 
 ## Table of Contents
 
@@ -110,14 +110,14 @@ Download all of the following before starting the installation:
 | MySQL Community Server | 8.4.13 (MSI) | dev.mysql.com/downloads/mysql | Database backend (STIG Manager 1.6.17 and later needs 8.4.0 or later) |
 | Microsoft OpenJDK | 17.0.21.1-1 (ZIP) | learn.microsoft.com/java/openjdk | Java runtime for Keycloak |
 | Keycloak | 26.8.4 (ZIP) | github.com/keycloak/keycloak/releases | Identity/auth provider (OIDC) |
-| STIG Manager | 1.6.22 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
+| STIG Manager | 1.6.24 (ZIP) | github.com/NUWCDIVNPT/stig-manager | The application |
 | STIG Manager Watcher | 1.6.9 (ZIP) | github.com/NUWCDIVNPT/stigman-watcher | Automated file import (optional, Section 10) |
 | Caddy Server | 2.11.9 (ZIP) | github.com/caddyserver/caddy/releases | Reverse proxy with auto-TLS |
 | WinSW | 2.12.0 (EXE) | github.com/winsw/winsw/releases | Windows service wrapper |
 
 > **Note:** The versions listed are the baseline this guide was written and validated against. Newer patch releases generally work, but follow Section 16 (Applying Updates) when moving to a newer version.
 
-> **Note:** STIG Manager 1.6.22 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.22.zip, 74,326,620 bytes. The copy downloaded on 2026-12-20 had SHA-256 B525E7F8EFFC940DE0858A3E5DC401EDCE4E08FD32994F3EB27BD56C947FFF81, which is the digest GitHub shows beside the file. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-12-20-STIGManager.md describes the critical security fix that removes jsonpath-plus (GET /op/definition?jsonpath= now accepts only dotted paths), the index rebuild migration on the review table, and the concurrency and performance fixes.
+> **Note:** STIG Manager 1.6.24 is the version this guide installs. Its release page publishes the Windows archive stig-manager-win-1.6.24.zip, 74,376,683 bytes. The copy downloaded on 2026-12-24 had SHA-256 4FFE20DE5D1F589D40EB8BF05A760DE465235114D5D4E4975ACFFF2CD44457F3, which is the digest GitHub shows beside the file. A release can be published before its files are attached: if the download address returns 404, stop, check the release page again later, and do not install a different file. The update record deliverables\STIG-Manager-Update-2026-12-24-STIGManager.md describes the two security releases applied together from 1.6.22: 1.6.23 fixes five vulnerabilities (including stored cross-site scripting and case-sensitive username matching) and 1.6.24 fixes a crafted-attachment vulnerability in the legacy web client.
 
 > **Note:** Keycloak 26.8.4 is the version this guide installs. Its release page publishes keycloak-26.8.4.zip (174,090,487 bytes; SHA-256 4E9AAD1A4BEED29335F2B4E0880CBF63409C9E87EC99AE2DE89A44870E88B1D0 — the digest computed on the copy downloaded on 2026-12-21, to be checked against the release page before applying). The update record deliverables\STIG-Manager-Update-2026-12-21-Keycloak.md describes this security release in full: fixes across authentication, the Admin REST API, UMA and authorization services; no configuration change required; Keycloak migrates its own internal schema automatically on first start (one DATABASECHANGELOG row applied from a queued 26.8.0 change — CLUSTER_EVENT.EVENT_DATA to longblob NOT NULL — plus one MIGRATION_MODEL row; table count unchanged at 101); keep the step-1 database backup until you have verified the update.
 
@@ -149,7 +149,7 @@ Copy the following files into C:\Installers:
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip
 - microsoft-jdk-17.0.21.1-1-windows-x64.zip.sha256sum.txt
 - keycloak-26.8.4.zip
-- stig-manager-win-1.6.22.zip
+- stig-manager-win-1.6.24.zip
 - stigman-watcher-win-1.6.9.zip (optional, Section 10)
 - caddy_2.11.9_windows_amd64.zip (contains caddy.exe; Step 6.1 extracts it)
 - WinSW-x64.exe
@@ -502,7 +502,7 @@ Create the directory and extract:
 ```
 New-Item -ItemType Directory -Path C:\Services\stig-manager -Force
 cd C:\Installers
-Expand-Archive stig-manager-win-1.6.22.zip -DestinationPath C:\Services\stig-manager
+Expand-Archive stig-manager-win-1.6.24.zip -DestinationPath C:\Services\stig-manager
 ```
 
 Verify the executable was extracted:
@@ -511,7 +511,7 @@ Verify the executable was extracted:
 Test-Path C:\Services\stig-manager\stig-manager-win.exe
 ```
 
-> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.22\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
+> **Note:** If the ZIP contains a nested folder (e.g., stig-manager-win-1.6.24\), move the contents up one level so that stig-manager-win.exe is directly in C:\Services\stig-manager\.
 
 ### Step 5.2: Set Up WinSW Service Wrapper
 
@@ -773,7 +773,7 @@ $api = Invoke-RestMethod -Uri 'http://localhost:54000/api/op/definition'
 Write-Host "STIG Manager version: $($api.info.version)"
 ```
 
-You should see: STIG Manager version: 1.6.22
+You should see: STIG Manager version: 1.6.24
 
 Also verify Keycloak is serving the STIG Manager realm:
 
@@ -1387,14 +1387,14 @@ Write-Host "Backup written to $dump"
 First check that the release page publishes the Windows archive. A release can be announced before its files are attached: the Assets section of the release page then lists only “Source code (zip)” and “Source code (tar.gz)”, and the download address below returns 404. This command asks for the archive itself and prints the HTTP status:
 
 ```
-$ver = '1.6.22'
+$ver = '1.6.24'
 $url = "https://github.com/NUWCDIVNPT/stig-manager/releases/download/$ver/stig-manager-win-$ver.zip"
 curl.exe -sIL -o NUL -w "%{http_code}`n" $url
 ```
 
-> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet.   Wait and run the command again later; do not install a different file and do not build the application       yourself. For 1.6.22 the command printed 200 on 2026-12-20, published on 2026-12-20.
+> **Note:** Expected result: 200. If it prints 404, the release does not publish the Windows archive yet.   Wait and run the command again later; do not install a different file and do not build the application       yourself. For 1.6.24 the command printed 200 on 2026-12-24, published on 2026-12-24.
 
-When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.22):
+When the check prints 200, download the Windows release ZIP for the target version (replace VERSION with the version number, e.g., 1.6.24):
 
 ```
 Invoke-WebRequest -Uri $url -OutFile "C:\Installers\stig-manager-win-$ver.zip"
@@ -1462,7 +1462,7 @@ In the log, confirm these signals in order (press Ctrl+C to stop following). Whe
 "type":"state-changed" ... "currentState":"available" ... "db":true,"oidc":true
 ```
 
-> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”. STIG Manager 1.6.19, 1.6.20 and 1.6.21 run no migration, so they log “MySQL schema is up to date” instead. STIG Manager 1.6.22 runs one migration, 0051 — it rebuilds the index idx_asset_vcd on the review table; expect a start line and a finish line for 0051, then “All migrations performed successfully”.
+> **Note:** The count of updates and the migration numbers belong to the release you are installing. STIG Manager 1.6.18 runs two migrations, 0049 and 0050; each one is logged with a start line and a finish line, and the number on the first line must match the number of migrations that follow it. The last line must be “All migrations performed successfully”. STIG Manager 1.6.19, 1.6.20 and 1.6.21 run no migration, so they log “MySQL schema is up to date” instead. STIG Manager 1.6.22 runs one migration, 0051 — it rebuilds the index idx_asset_vcd on the review table; expect a start line and a finish line for 0051, then “All migrations performed successfully”. STIG Manager 1.6.23 and 1.6.24 run one migration, 0052 — it changes the collation of the username column to utf8mb4_0900_bin, making usernames case-sensitive; expect “MySQL schema requires 1 update”, a start line and a finish line for 0052, then “All migrations performed successfully”.
 
 If there is no migration in the release, you will instead see “MySQL schema is up to date” followed by the state-changed line. Either way, the final state must be available with both db and oidc true.
 
